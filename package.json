@@ -1,0 +1,21 @@
+{
+  "name": "kitaplik",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ev kitaplığı: barkodla kitap ekle, tam konumunu bul.",
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node --test tests/unit/*.test.mjs",
+    "test:e2e": "node tests/e2e/smoke.mjs",
+    "test:cloud": "node tests/e2e/cloud.mjs",
+    "emulators": "npx firebase-tools emulators:start --only firestore,auth --project demo-kitaplik",
+    "vendor": "node scripts/build-vendor.mjs",
+    "deploy": "npx firebase-tools deploy --only hosting,firestore:rules"
+  },
+  "devDependencies": {
+    "barcode-detector": "^3.2.5",
+    "esbuild": "^0.25.0",
+    "firebase": "^13.4.0"
+  }
+}

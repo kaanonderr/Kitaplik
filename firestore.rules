@@ -1,0 +1,28 @@
+rules_version = '2';
+
+// Kitaplık güvenlik kuralları
+// Sadece "members" koleksiyonunda e-postası kayıtlı (ve e-postası doğrulanmış) kişiler
+// kitapları okuyup yazabilir. Üye eklemek için: Firebase Console → Firestore →
+// "members" koleksiyonu → Belge kimliği = e-posta adresi (küçük harf).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isMember() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/members/$(request.auth.token.email.lower()));
+    }
+
+    match /books/{bookId} {
+      allow read, write: if isMember();
+    }
+
+    match /meta/{docId} {
+      allow read, write: if isMember();
+    }
+
+    match /members/{email} {
+      allow read: if request.auth != null && request.auth.token.email.lower() == email;
+      allow write: if false; // üyeler sadece Firebase Console'dan eklenir
+    }
+  }
+}
