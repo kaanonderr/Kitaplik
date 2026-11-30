@@ -23,6 +23,17 @@ export default {
     on(el, 'click', '[data-act]', (e, t) => this.act(t.dataset.act, t));
     on(el, 'click', '[data-cell]', (e, t) => this.editCell(t.closest('[data-case-id]').dataset.caseId, t.dataset.cell));
     on(el, 'submit', 'form[data-case-form]', (e, f) => { e.preventDefault(); this.saveCase(f); });
+    on(el, 'submit', 'form[data-member-form]', (e, f) => { e.preventDefault(); this.addMember(f); });
+    this.members = null;
+    this.owner = null;
+    if (app.store.mode === 'cloud') {
+      this.unMembers = app.store.watchMembers((list) => { this.members = list; this.paintMembers(); });
+      app.store.getOwner().then((o) => { this.owner = o; this.paintMembers(); }, () => {});
+    }
+  },
+  unmount() {
+    if (this.unMembers) this.unMembers();
+    this.unMembers = null;
   },
   update() {
     // Form doldururken ekranı yenileme (yazılanlar kaybolmasın)
@@ -38,7 +49,15 @@ export default {
         ${st.mode === 'cloud'
           ? html`<p>☁️ <b>Bulut modu</b> — veriler tüm cihazlarda eşitleniyor.</p>
               <p class="muted">Giriş: ${st.user && st.user.email}</p>
-              <button class="btn" data-act="signout">Çıkış yap</button>`
+              <button class="btn" data-act="signout">Çıkış yap</button>
+              <div class="sep"></div>
+              <h2>Üyeler</h2>
+              <p class="muted" style="font-size:.9rem">Kitaplığı sadece bu listedeki kişiler görebilir. Aile üyesinin Google (veya giriş yapacağı) e-postasını ekle.</p>
+              <div data-members><p class="muted">Yükleniyor…</p></div>
+              <form data-member-form class="row" style="margin-top:8px" autocomplete="off">
+                <input name="email" type="email" placeholder="ornek@gmail.com" required aria-label="Üye e-postası">
+                <button class="btn primary">Ekle</button>
+              </form>`
           : html`<p>💾 <b>Yerel mod</b> — veriler sadece <b>bu tarayıcıda</b> saklanıyor.</p>
               <p class="muted" style="font-size:.9rem">Telefon, bilgisayar ve kitapçıda her yerden aynı listeyi görmek için Firebase'i bağla
               (README dosyasındaki adımlar, ~15 dk). Sonra buradaki verileri “Yedeği indir” ile alıp bulut modunda “Yedek yükle” ile aktarabilirsin.</p>`}
@@ -62,8 +81,33 @@ export default {
         </div>
       </div>
       <p class="muted center" style="font-size:.78rem">Kitaplık v${VERSION} · ${app.books.length} kitap</p>`);
+    this.paintMembers();
     const imp = $('[data-import]', this.el);
     imp.onchange = () => { const f = imp.files[0]; imp.value = ''; if (f) this.importFile(f); };
+  },
+
+  paintMembers() {
+    const box = $('[data-members]', this.el);
+    if (!box || !this.members) return;
+    const me = (app.store.user && app.store.user.email || '').toLowerCase();
+    const list = this.members.slice().sort((a, b) => (a.email === this.owner ? -1 : b.email === this.owner ? 1 : a.email.localeCompare(b.email)));
+    box.innerHTML = String(html`<ul class="list session">${list.map((m) => html`<li>
+      <span class="grow">${m.email}</span>
+      ${m.email === this.owner ? html`<span class="chip">sahip</span>` : m.email === me ? html`<span class="chip gray">sen</span>` : ''}
+      ${m.email !== this.owner && m.email !== me ? html`<button class="btn small danger" data-act="rmmember" data-email="${m.email}">Çıkar</button>` : ''}
+    </li>`)}</ul>`);
+  },
+
+  async addMember(f) {
+    const email = f.email.value.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast('E-posta geçersiz'); return; }
+    try {
+      await app.store.addMember(email);
+      f.reset();
+      toast(email + ' eklendi. Artık giriş yapınca kitaplığı görecek.', 4000);
+    } catch (e) {
+      toast('Eklenemedi: ' + ((e && e.code) || e));
+    }
   },
 
   caseCard(k) {
@@ -151,7 +195,11 @@ export default {
   },
 
   async act(a, t) {
-    if (a === 'signout') {
+    if (a === 'rmmember') {
+      const email = t.dataset.email;
+      if (!(await confirmSheet(`${email} üyelikten çıkarılsın mı? Artık kitaplığı göremez.`, { ok: 'Çıkar', danger: true }))) return;
+      try { await app.store.removeMember(email); toast('Çıkarıldı'); } catch (e) { toast('Çıkarılamadı: ' + ((e && e.code) || e)); }
+    } else if (a === 'signout') {
       if (await confirmSheet('Çıkış yapılsın mı?', { ok: 'Çıkış yap' })) { await app.store.signOut(); location.reload(); }
     } else if (a === 'addcase') {
       const cfg = structuredClone(app.config);

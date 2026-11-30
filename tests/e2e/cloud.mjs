@@ -23,6 +23,7 @@ async function verifyAllEmails() {
     });
   }
 }
+// eslint-disable-next-line no-unused-vars
 async function addMember(email) {
   const r = await fetch(
     `http://127.0.0.1:8080/v1/projects/${PROJECT}/databases/(default)/documents/members?documentId=${encodeURIComponent(email)}`,
@@ -66,9 +67,8 @@ try {
   await a.click('[data-act="reload"]');
   await a.waitForSelector('text=Erişim izni yok', { timeout: 15000 });
 
-  // Sahip konsoldan üye ekler → yenile → uygulama açılır
-  await addMember(EMAIL);
-  await a.click('[data-act="reload"]');
+  // İlk kurulum: kitaplığı sahiplen → uygulama açılır
+  await a.click('[data-act="claim"]');
   await a.waitForSelector('text=Henüz kitap yok', { timeout: 15000 });
   await a.waitForSelector('#sync >> text=Eşitlendi');
 
@@ -99,7 +99,25 @@ try {
   await a.goto(URL_);
   await a.waitForSelector('.bookitem .chip >> text=B2', { timeout: 10000 });
 
-  // Üye olmayan doğrulanmış kullanıcı kitapları okuyamaz
+  // Sahip, Ayarlar → Üyeler'den aile üyesi ekler
+  await a.goto(URL_.replace('#/', '#/ayarlar'));
+  await a.waitForSelector('[data-members] >> text=sahip');
+  await a.fill('form[data-member-form] input[name=email]', 'Es@Example.com');
+  await a.press('form[data-member-form] input[name=email]', 'Enter');
+  await a.waitForSelector('[data-members] >> text=es@example.com');
+
+  // Eklenen aile üyesi hesap açınca kitapları görür
+  const d = await mkPage();
+  await d.goto(URL_);
+  await d.fill('input[name=email]', 'es@example.com');
+  await d.fill('input[name=pw]', PW);
+  await d.click('[data-mode="up"]');
+  await d.waitForSelector('text=E-postanı doğrula');
+  await verifyAllEmails();
+  await d.click('[data-act="reload"]');
+  await d.waitForSelector('.bookitem >> text=Kürk Mantolu Madonna', { timeout: 15000 });
+
+  // Üye olmayan doğrulanmış kullanıcı kitapları okuyamaz ve sahiplenemez
   const c = await mkPage();
   await c.goto(URL_);
   await c.fill('input[name=email]', 'yabanci@example.com');
@@ -109,6 +127,15 @@ try {
   await verifyAllEmails();
   await c.click('[data-act="reload"]');
   await c.waitForSelector('text=Erişim izni yok', { timeout: 15000 });
+  await c.click('[data-act="claim"]');
+  await c.waitForSelector('#toast.show >> text=zaten bir sahibi var');
+
+  // Sahip üyeyi çıkarır → üye artık göremez
+  await a.click('[data-act="rmmember"][data-email="es@example.com"]');
+  await a.click('.sheet .btn.danger');
+  await a.waitForSelector('[data-members] >> text=es@example.com', { state: 'detached' });
+  await d.reload();
+  await d.waitForSelector('text=Erişim izni yok', { timeout: 15000 });
 
   assert.deepEqual(errors, []);
   console.log('Bulut E2E: tüm adımlar başarılı ✓');

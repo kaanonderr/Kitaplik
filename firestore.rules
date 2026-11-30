@@ -1,28 +1,49 @@
 rules_version = '2';
 
 // Kitaplık güvenlik kuralları
-// Sadece "members" koleksiyonunda e-postası kayıtlı (ve e-postası doğrulanmış) kişiler
-// kitapları okuyup yazabilir. Üye eklemek için: Firebase Console → Firestore →
-// "members" koleksiyonu → Belge kimliği = e-posta adresi (küçük harf).
+// - Kitapları sadece "members" listesindeki (e-postası doğrulanmış) kişiler okuyup yazabilir.
+// - İlk kurulum: henüz sahibi olmayan kitaplığı, uygulamada "Sahiplen" diyen ilk kişi sahiplenir.
+// - Üyeler, uygulamadaki Ayarlar → Üyeler bölümünden aile üyelerini ekleyip çıkarabilir.
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isMember() {
+    function signedIn() {
       return request.auth != null
-        && request.auth.token.email_verified == true
-        && exists(/databases/$(database)/documents/members/$(request.auth.token.email.lower()));
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true;
+    }
+    function myEmail() { return request.auth.token.email.lower(); }
+    function ownerPath() { return /databases/$(database)/documents/meta/owner; }
+    function isMember() {
+      return signedIn() && exists(/databases/$(database)/documents/members/$(myEmail()));
     }
 
     match /books/{bookId} {
       allow read, write: if isMember();
     }
 
-    match /meta/{docId} {
+    match /meta/config {
       allow read, write: if isMember();
     }
 
+    match /meta/owner {
+      allow read: if isMember();
+      // Sahiplenme: kendi üyelik belgesiyle aynı anda (tek seferde) oluşturulur
+      allow create: if signedIn()
+        && request.resource.data.email == myEmail()
+        && existsAfter(/databases/$(database)/documents/members/$(myEmail()));
+      allow update, delete: if false;
+    }
+
     match /members/{email} {
-      allow read: if request.auth != null && request.auth.token.email.lower() == email;
-      allow write: if false; // üyeler sadece Firebase Console'dan eklenir
+      allow read: if isMember() || (signedIn() && email == myEmail());
+      // İlk kurulum: sahibi olmayan kitaplıkta kendini ilk üye yap
+      allow create: if signedIn() && email == myEmail()
+        && !exists(ownerPath()) && existsAfter(ownerPath());
+      // Üyeler başka üye ekleyebilir (belge kimliği küçük harfli e-posta)
+      allow create: if isMember() && email == email.lower();
+      // Üyeler üye çıkarabilir; kitaplığın sahibi çıkarılamaz
+      allow delete: if isMember() && email != get(ownerPath()).data.email;
+      allow update: if false;
     }
   }
 }

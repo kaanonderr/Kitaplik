@@ -159,9 +159,12 @@ function showLogin() {
   };
 }
 
+let deniedShown = false;
 function showDenied() {
   app.ready = false;
   $('#tabbar').hidden = true;
+  if (deniedShown) return; // iki dinleyici de aynı anda reddedilebilir
+  deniedShown = true;
   const u = app.store.user;
   const el = document.createElement('div');
   $('#view').replaceChildren(el);
@@ -170,19 +173,38 @@ function showDenied() {
     ${verified
       ? html`<h1>Erişim izni yok</h1>
         <p><b>${u.email}</b> hesabı bu kitaplığa üye değil.</p>
-        <p class="muted" style="font-size:.9rem">Kitaplığın sahibi Firebase Console → Firestore Database → <b>members</b> koleksiyonuna,
-          belge kimliği <code>${(u.email || '').toLowerCase()}</code> olan bir belge eklemeli. Sonra “Yenile”ye bas.</p>`
+        <p class="muted" style="font-size:.9rem">Kitaplığa zaten üye olan biri seni uygulamada
+          <b>Ayarlar → Üyeler</b> bölümünden eklemeli. Sonra “Yenile”ye bas.</p>
+        <div class="notice" style="margin-top:12px"><b>İlk kurulum mu?</b> Kitaplığı ilk kez kuruyorsan
+          sahibi sen ol; sonra ailenden kişileri sen eklersin.
+          <div class="btns" style="margin-top:8px"><button class="btn primary" data-act="claim">Bu kitaplığı sahiplen</button></div></div>`
       : html`<h1>E-postanı doğrula</h1>
         <p><b>${u && u.email}</b> adresine bir doğrulama bağlantısı gönderdik. Bağlantıya tıkla, sonra “Doğruladım”a bas.</p>
         <p class="muted" style="font-size:.9rem">Gelmediyse istenmeyen (spam) klasörüne bak.</p>`}
-    <div class="btns">
-      <button class="btn primary" data-act="reload">${verified ? 'Yenile' : 'Doğruladım'}</button>
+    <div class="btns" style="margin-top:12px">
+      <button class="btn ${verified ? '' : 'primary'}" data-act="reload">${verified ? 'Yenile' : 'Doğruladım'}</button>
       ${verified ? '' : html`<button class="btn" data-act="resend">Tekrar gönder</button>`}
       <button class="btn ghost" data-act="out">Çıkış yap</button>
     </div></div></div>`);
   el.querySelector('[data-act="reload"]').onclick = async () => { await app.store.refreshUser().catch(() => {}); location.reload(); };
   const rs = el.querySelector('[data-act="resend"]');
   if (rs) rs.onclick = () => app.store.sendVerification().then(() => toast('Gönderildi'), () => toast('Biraz bekleyip tekrar dene'));
+  const cl = el.querySelector('[data-act="claim"]');
+  if (cl) {
+    cl.onclick = async () => {
+      cl.disabled = true;
+      try {
+        await app.store.claimOwnership();
+        toast('Kitaplık senin! Açılıyor…');
+        setTimeout(() => location.reload(), 600);
+      } catch (e) {
+        cl.disabled = false;
+        toast(e && e.code === 'permission-denied'
+          ? 'Bu kitaplığın zaten bir sahibi var. Seni Ayarlar → Üyeler\'den eklemesini iste.'
+          : 'Olmadı: ' + ((e && (e.code || e.message)) || e), 5000);
+      }
+    };
+  }
   el.querySelector('[data-act="out"]').onclick = async () => { await app.store.signOut(); location.reload(); };
 }
 

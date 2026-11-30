@@ -60,6 +60,37 @@ export async function createFirebaseStore(firebaseConfig, { emulator = false, on
       await fb.signOut(auth);
     },
 
+    // ---- üyelik
+    /** İlk kurulum: sahibi olmayan kitaplığı sahiplen. Zaten sahibi varsa permission-denied fırlatır. */
+    async claimOwnership() {
+      const email = auth.currentUser.email.toLowerCase();
+      const batch = fb.writeBatch(db);
+      batch.set(fb.doc(db, 'members', email), { role: 'owner', addedAt: Date.now(), addedBy: email });
+      batch.set(fb.doc(db, 'meta', 'owner'), { email, at: Date.now() });
+      await batch.commit();
+    },
+    watchMembers(cb) {
+      const un = fb.onSnapshot(
+        fb.collection(db, 'members'),
+        (snap) => cb(snap.docs.map((d) => ({ email: d.id, ...d.data() }))),
+        () => cb(null),
+      );
+      unsubs.push(un);
+      return un;
+    },
+    async getOwner() {
+      const s = await fb.getDoc(fb.doc(db, 'meta', 'owner'));
+      return s.exists() ? s.data().email : null;
+    },
+    async addMember(email) {
+      await fb.setDoc(fb.doc(db, 'members', email.trim().toLowerCase()), {
+        role: 'member', addedAt: Date.now(), addedBy: auth.currentUser.email.toLowerCase(),
+      });
+    },
+    async removeMember(email) {
+      await fb.deleteDoc(fb.doc(db, 'members', email));
+    },
+
     async start({ onBooks, onConfig, onDenied, onSync = () => {} }) {
       let first = true;
       const denied = (err) => {

@@ -58,51 +58,36 @@ Barkod okutma Android'de tarayıcının kendi okuyucusunu, iPhone'da uygulamayla
 
 ---
 
-## Kurulum: internete açmak (ücretsiz, ~15 dakika)
+## Kurulum: internete açmak (ücretsiz, telefondan yapılabilir)
 
-Uygulama Google'ın **Firebase** servisinde barınır (ücretsiz "Spark" planı bir ev kitaplığı için fazlasıyla yeterli; kredi kartı gerekmez). Firebase ayarlanmadan açarsan uygulama **yerel modda** çalışır: veriler sadece o tarayıcıda durur — denemek için idealdir.
+Site **GitHub Pages**'te yayınlanır (`https://kaanonderr.github.io/Kitaplik/`), kitap verileri Google'ın **Firebase** veritabanında durur (ücretsiz "Spark" planı; kredi kartı gerekmez). Firebase ayarlanmadan açılırsa uygulama **yerel modda** çalışır: veriler sadece o tarayıcıda kalır.
 
-### 1. Firebase projesi oluştur
-1. <https://console.firebase.google.com> → **Proje ekle** → ad: `kitaplik` (Google Analytics gerekmez).
-2. **Build → Firestore Database → Create database** → konum: `eur3 (europe-west)` → *production mode*.
-3. **Build → Authentication → Get started → Sign-in method**:
-   - **Google**'ı etkinleştir (en kolayı), ve/veya
-   - **Email/Password**'ü etkinleştir.
+### 1. GitHub ayarları
+1. Depo → **Settings → General → Danger Zone → Change visibility → Public**.
+2. Depo → **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 
-### 2. Web uygulaması kaydet ve ayarları yapıştır
-1. Proje ana sayfası → **</>** (Web) simgesi → takma ad: `kitaplik` → **Register app**.
-2. Gösterilen `firebaseConfig` içindeki değerleri **`public/config.js`** dosyasına yapıştır:
-   ```js
-   firebase: {
-     apiKey: 'AIza…',
-     authDomain: 'kitaplik-xxxx.firebaseapp.com',
-     projectId: 'kitaplik-xxxx',
-     appId: '1:…:web:…',
-   },
-   ```
-   (Bu değerler gizli değildir; güvenliği aşağıdaki kurallar sağlar.)
+Bundan sonra varsayılan dala yapılan her gönderim siteyi otomatik günceller (`.github/workflows/pages.yml`).
 
-### 3. Yayınla
-Bilgisayarında [Node.js](https://nodejs.org) (18+) kurulu olsun. Bu klasörde:
-```bash
-npx firebase-tools login
-npx firebase-tools use --add          # oluşturduğun projeyi seç
-npx firebase-tools deploy --only hosting,firestore:rules
-```
-Sonunda adresini verir: **`https://kitaplik-xxxx.web.app`** — telefonundan bu adresi aç.
+### 2. Firebase projesi
+1. <https://console.firebase.google.com> → **Proje oluştur** → ad: `kitaplik` → Google Analytics kapalı → oluştur.
+2. **Firestore Database → Veritabanı oluştur** → *Standard* → konum `eur3 (europe)` → **Üretim modunda başlat**.
+   Sonra **Kurallar (Rules)** sekmesi → içeriği sil → bu depodaki [`firestore.rules`](firestore.rules) dosyasının tamamını yapıştır → **Yayınla**.
+3. **Authentication → Başlayın → Sign-in method**: **Google**'ı etkinleştir (destek e-postanı seç → Kaydet). İstersen **E-posta/Şifre**'yi de aç (Google hesabı olmayan aile üyeleri için).
+   **Settings → Yetkili alanlar (Authorized domains) → Alan ekle →** `kaanonderr.github.io`
+4. Proje ayarları (⚙️) → **Uygulamalarınız → Web (</>)** → takma ad `kitaplik` → **Kaydet**. Gösterilen `firebaseConfig` değerlerini [`public/config.js`](public/config.js) dosyasına yaz.
+   (Bu değerler parola değildir; zaten sitede herkese açık durur. Güvenliği kurallar sağlar.)
 
-### 4. Aileni üye yap (erişim izni)
-Sadece izin verdiğin e-postalar kitaplığı görebilir:
-1. Firebase Console → **Firestore Database → Start collection** → koleksiyon kimliği: **`members`**
-2. **Belge kimliği:** e-posta adresin, **küçük harflerle** (ör. `ornek@gmail.com`). Bir alan ekle (ör. `ad` = `Kaan`) → Kaydet.
-3. Her aile üyesi için tekrarla.
+### 3. Sahiplen ve aileni ekle
+1. Siteyi aç, **Google ile giriş yap**.
+2. "Erişim izni yok" ekranında **Bu kitaplığı sahiplen**'e bas — sadece ilk kişi sahiplenebilir.
+3. **Ayarlar → Üyeler**'den aile üyelerinin e-postalarını ekle. Listede olmayan biri giriş yapsa bile hiçbir şey göremez.
 
-Sonra uygulamada **Google ile giriş yap** (veya e-posta/şifre ile hesap oluştur → gelen doğrulama e-postasındaki bağlantıya tıkla). Üye olmayan biri giriş yapsa bile hiçbir şey göremez.
-
-### 5. Yerel moddaki verileri buluta taşımak (gerekirse)
+### Yerel moddaki verileri buluta taşımak
 Yerel modda kitap eklediysen: o tarayıcıda *Ayarlar → Yedeği indir*, bulut modunda giriş yapıp *Ayarlar → Yedek yükle*.
 
-> **İsteğe bağlı:** `npx firebase-tools init hosting:github` komutu, GitHub'a her gönderimde (push) sitenin otomatik güncellenmesini ayarlar.
+### Alternatif: Firebase Hosting
+Depoyu gizli tutmak istersen site Firebase Hosting'de de yayınlanabilir (bilgisayar gerekir):
+`npx firebase-tools login && npx firebase-tools use --add && npx firebase-tools deploy --only hosting,firestore:rules`
 
 ---
 
@@ -121,7 +106,8 @@ public/                 ← yayınlanan site (derleme adımı yok, saf ES modül
   js/store/firebase.js  ← bulut modu (Auth + Firestore, çevrimdışı önbellek)
   js/views/*.js         ← ekranlar
   vendor/               ← paketlenmiş Firebase ve ZXing (npm run vendor ile üretilir)
-firestore.rules         ← sadece members listesindeki doğrulanmış e-postalar erişir
+firestore.rules         ← sadece members listesindeki doğrulanmış e-postalar erişir; ilk kişi sahiplenir
+.github/workflows/pages.yml ← GitHub Pages'e otomatik yayın
 firebase.json
 ```
 
@@ -137,6 +123,6 @@ npm run vendor         # vendor/ paketlerini yeniden üret
 
 Emülatörle elle denemek için: `npm run emulators` + `npm start`, sonra <http://localhost:8000/?emulator>.
 
-**Veri modeli** (Firestore): `books/{id}` → `{ isbn, title, authors[], publisher, year, pages, cover, categories[], loc: { caseId, cell, row, pos }, lentTo, note, thicknessMm, addedAt, updatedAt }`; `meta/config` → kitaplık ölçüleri ve bölme ayarları; `members/{e-posta}` → erişim listesi.
+**Veri modeli** (Firestore): `books/{id}` → `{ isbn, title, authors[], publisher, year, pages, cover, categories[], loc: { caseId, cell, row, pos }, lentTo, note, thicknessMm, addedAt, updatedAt }`; `meta/config` → kitaplık ölçüleri ve bölme ayarları; `members/{e-posta}` → erişim listesi; `meta/owner` → kitaplığın sahibi.
 
 **Yerleştirme önerisi:** Her sıranın doluluğu kitap kalınlıklarından tahmin edilir (sayfa sayısı × ~0,06 mm; istersen kitaba elle kalınlık girebilirsin; bölme iç genişliği varsayılan 33 cm). Puanlama: aynı yazarın kitabının hemen sağı > aynı yazarın olduğu bölme > bölme teması ile tür eşleşmesi > dolmaya başlamış sıra. Önünde kitap olan arka sıralar cezalandırılır; boş bölmede önce arka sıra doldurulur.
