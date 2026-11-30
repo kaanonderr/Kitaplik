@@ -35,6 +35,26 @@ await build({
 const wasm = path.join(path.dirname(require.resolve('zxing-wasm/reader')), '..', '..', 'reader', 'zxing_reader.wasm');
 await copyFile(wasm, path.join(out, 'zxing_reader.wasm'));
 
+// 1b) Kapaktan tanıma için metin okuma (Tesseract OCR, Türkçe) — sadece kullanılınca indirilir
+const tessOut = path.join(out, 'tesseract');
+await mkdir(tessOut, { recursive: true });
+const tessDist = path.join(root, 'node_modules', 'tesseract.js', 'dist');
+const tessCore = path.join(root, 'node_modules', 'tesseract.js-core');
+for (const f of ['tesseract.esm.min.js', 'worker.min.js']) await copyFile(path.join(tessDist, f), path.join(tessOut, f));
+for (const f of ['tesseract-core-relaxedsimd-lstm.wasm.js', 'tesseract-core-simd-lstm.wasm.js', 'tesseract-core-lstm.wasm.js']) {
+  await copyFile(path.join(tessCore, f), path.join(tessOut, f));
+}
+await copyFile(
+  path.join(root, 'node_modules', '@tesseract.js-data', 'tur', '4.0.0_best_int', 'tur.traineddata.gz'),
+  path.join(tessOut, 'tur.traineddata.gz'),
+);
+// kaynak haritası yorumlarını temizle (harita dosyaları kopyalanmıyor)
+for (const f of ['tesseract.esm.min.js', 'worker.min.js']) {
+  const fp = path.join(tessOut, f);
+  const { readFile } = await import('node:fs/promises');
+  await writeFile(fp, (await readFile(fp, 'utf8')).replace(/\n\/\/# sourceMappingURL=.*$/m, ''));
+}
+
 // 2) Firebase (yalnızca kullanılan fonksiyonlar)
 const fbEntry = path.join(tmp, 'firebase-entry.js');
 await writeFile(fbEntry, `

@@ -63,7 +63,8 @@ async function googleQuery(q, max = 5) {
   for (const k of googleKeys) {
     if (k && badKeys.has(k)) continue;
     try {
-      const j = await getJson(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=${max}${k ? '&key=' + encodeURIComponent(k) : ''}`);
+      // country=TR: Google bazı durumlarda konumu belirleyemeyince 403 veriyor
+      const j = await getJson(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=${max}&country=TR${k ? '&key=' + encodeURIComponent(k) : ''}`);
       return { items: j.items || [], key: k };
     } catch (e) {
       lastErr = e;
@@ -174,7 +175,7 @@ export async function diagnoseSources() {
   for (const k of googleKeys) {
     const label = k ? `Google Books (anahtar …${k.slice(-4)})` : 'Google Books (anahtarsız)';
     try {
-      const j = await getJson(`https://www.googleapis.com/books/v1/volumes?q=isbn:${probe}${k ? '&key=' + encodeURIComponent(k) : ''}`);
+      const j = await getJson(`https://www.googleapis.com/books/v1/volumes?q=isbn:${probe}&country=TR${k ? '&key=' + encodeURIComponent(k) : ''}`);
       out.push({ label, ok: true, note: (j.items || []).length ? 'çalışıyor' : 'cevap veriyor' });
     } catch (e) {
       const note = e.status === 429 ? 'günlük kota dolu' : e.status === 403 ? 'bu anahtar Books API için yetkili değil' : e.status === 400 ? 'anahtar geçersiz' : 'ulaşılamadı';

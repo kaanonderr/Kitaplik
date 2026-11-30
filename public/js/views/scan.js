@@ -7,9 +7,11 @@ import { html, $, on, toast } from '../ui.js';
 import { app, addBook, placeBook, updateBook, removeBook, setLoc } from '../state.js';
 import * as M from '../model.js';
 import { parseBarcode, parseManualCode, prettyIsbn, isbn13to10 } from '../isbn.js';
-import { lookupIsbnDetailed, LOOKUP_VERSION } from '../lookup.js';
+import { lookupIsbnDetailed, LOOKUP_VERSION, searchOnline } from '../lookup.js';
+import { readText, analyzeLines, matchLocal } from '../ocr.js';
 import { createScanner, cameraSupported, decodeImageFile, beep } from '../scanner.js';
-import { cover, authorsText, shelfRow, pickLocation, editBook } from '../components.js';
+import { cover, authorsText, shelfRow, pickLocation, editBook, bookItem } from '../components.js';
+import { sheet } from '../ui.js';
 
 const TARGET_KEY = 'kitaplik.fillTarget';
 const session = []; // rafa diz oturumu: { id, kind: 'new' | 'moved', prevLoc }
@@ -82,9 +84,11 @@ export default {
         <button class="btn">Bul</button>
       </form>
       <div class="btns" style="margin-top:8px">
-        <label class="btn small">📷 Fotoğraftan oku<input type="file" accept="image/*" capture="environment" hidden id="photo"></label>
+        <label class="btn small">📷 Fotoğrafla tanı<input type="file" accept="image/*" capture="environment" hidden id="photo"></label>
         <button class="btn small" data-act="nobarcode">Barkodsuz kitap ekle</button>
       </div>
+      <p class="muted" style="font-size:.8rem;margin:6px 2px 0">Barkod okunmazsa: <b>Fotoğrafla tanı</b> ile kapağın, arka kapağın
+        ya da iç sayfadaki künyenin fotoğrafını çek — barkodu, yazılı ISBN'i veya kitap adını okur.</p>
       <div id="result" class="result"></div>
       <div id="session"></div>`);
 
@@ -104,20 +108,10 @@ export default {
       e.target.isbn.value = '';
       this.handle(code, 'manual');
     };
-    $('#photo', el).onchange = async (e) => {
+    $('#photo', el).onchange = (e) => {
       const f = e.target.files[0];
       e.target.value = '';
-      if (!f) return;
-      toast('Fotoğraf okunuyor…');
-      try {
-        const codes = await decodeImageFile(f);
-        const parsed = codes.map(parseBarcode).filter(Boolean);
-        const code = parsed.find((c) => c.isbn) || parsed[0];
-        if (code) this.handle(code, 'photo');
-        else toast('Fotoğrafta barkod bulunamadı — barkodu yakın ve net çek');
-      } catch {
-        toast('Fotoğraf okunamadı');
-      }
+      if (f) this.fromPhoto(f);
     };
     this.onVis = () => {
       if (document.hidden) { if (this.scanner.running) { this.wasRunning = true; this.scanner.stop(); } }
@@ -315,7 +309,85 @@ export default {
     this.resumeScan();
   },
 
+  // ------------------------------------------------------------ fotoğraftan tanıma
+  async fromPhoto(file) {
+    this.pauseScan('Fotoğraf inceleniyor…');
+    const my = ++this.seq;
+    this.panel = { photo: true };
+    const res = $('#result', this.el);
+    const say = (msg) => { if (my === this.seq) res.innerHTML = String(html`<div class="card"><p>${msg}</p></div>`); };
+    say('Fotoğrafta barkod aranıyor…');
+    try {
+      const codes = await decodeImageFile(file);
+      const parsed = codes.map(parseBarcode).filter(Boolean);
+      const code = parsed.find((c) => c.isbn) || parsed[0];
+      if (code) { this.panel = null; return this.handle(code, 'photo'); }
+    } catch { /* barkod yok → yazılara bak */ }
+    say('Barkod yok; yazılar okunuyor… (ilk seferde metin okuma motoru indirilir, ~6 MB)');
+    let lines;
+    try {
+      lines = await readText(file, (m) => {
+        if (my !== this.seq || !m || typeof m.progress !== 'number') return;
+        const pct = Math.round(m.progress * 100);
+        const st = /recogniz/.test(m.status) ? 'Yazılar okunuyor' : 'Metin okuma motoru hazırlanıyor';
+        say(`${st}… %${pct}`);
+      });
+    } catch (e) {
+      if (my === this.seq) say('Yazılar okunamadı: ' + ((e && e.message) || e));
+      return;
+    }
+    if (my !== this.seq) return;
+    const a = analyzeLines(lines);
+    if (a.isbns.length) {
+      toast('Fotoğraftaki yazıdan ISBN okundu: ' + a.isbns[0], 3000);
+      this.panel = null;
+      const code = { isbn: a.isbns[0] };
+      return this.mode === 'fill' ? this.handleFill(code) : this.handleCheck(code);
+    }
+    if (!a.query) {
+      res.innerHTML = String(html`<div class="card"><div class="notice warn">Fotoğrafta okunabilir yazı bulunamadı.
+        Kapağı düz tutup yakından, iyi ışıkta çek; ya da kitabın adını elle gir.</div>
+        <div class="btns"><button class="btn" data-act="nobarcode">Adını elle gir</button><button class="btn ghost" data-act="next">Vazgeç</button></div></div>`);
+      return;
+    }
+    return this.renderCover(a.query);
+  },
+
+  async renderCover(query) {
+    const my = ++this.seq;
+    this.lastCode = null;
+    this.coverCands = [];
+    const res = $('#result', this.el);
+    const local = matchLocal(app.books, query);
+    const paint = (onlineHtml) => {
+      if (my !== this.seq) return;
+      res.innerHTML = String(html`<div class="card">
+        <p class="muted" style="font-size:.85rem;margin:0 0 4px">Kapaktan okunan (yanlışsa düzeltip tekrar ara):</p>
+        <div class="row" style="margin-bottom:10px"><input data-coverq value="${query}" aria-label="Okunan yazı">
+          <button class="btn" data-act="cover-search">Ara</button></div>
+        ${this.mode === 'check' ? (local.length
+          ? html`<div class="notice ok"><b>✓ Evde olabilir:</b></div><div class="list">${local.map(bookItem)}</div>`
+          : html`<div class="notice">Evdeki kitaplarda bu isimde bir kitap bulunamadı.</div>`) : ''}
+        <h3 style="margin-top:12px">İnternette bulunanlar — hangisi?</h3>
+        ${onlineHtml}
+        <div class="btns" style="margin-top:8px"><button class="btn" data-act="nobarcode">Hiçbiri — adını elle gir</button>
+          <button class="btn ghost" data-act="next">Vazgeç / Sıradaki ▸</button></div></div>`);
+    };
+    this.panel = { cover: true };
+    paint(html`<p class="muted">Aranıyor…</p>`);
+    let cands = [];
+    try { cands = await searchOnline(query); } catch { /* aşağıda mesaj */ }
+    if (my !== this.seq) return;
+    this.coverCands = cands.slice(0, 8);
+    paint(this.coverCands.length
+      ? html`<div class="list">${this.coverCands.map((c, i) => html`<button type="button" class="bookitem btn block" data-act="cover-pick" data-i="${i}" style="justify-content:flex-start;text-align:left">
+          ${cover(c)}<span class="meta"><span class="t">${c.title}</span><span class="a">${authorsText(c)}</span>
+          <span class="a">${[c.publisher, c.year].filter(Boolean).join(' · ')}</span></span></button>`)}</div>`
+      : html`<p class="muted">İnternette sonuç bulunamadı (veya kitap bilgi servisine ulaşılamadı). Yazıyı düzeltip tekrar ara ya da adını elle gir.</p>`);
+  },
+
   async handleCheck(code, extra = {}) {
+    this.lastCode = code;
     this.pauseScan('Okundu: ' + codeText(code));
     const my = ++this.seq;
     const res = $('#result', this.el);
@@ -335,10 +407,19 @@ export default {
     this.renderNew({ ...extra, isbn: code.isbn, ...lookupFields(r) }, r.status);
   },
 
+  codeLine() {
+    const c = this.lastCode;
+    if (!c) return '';
+    const i10 = c.isbn ? isbn13to10(c.isbn) : null;
+    return html`<p class="muted" style="font-size:.85rem;margin:0 0 8px">Okunan: <b>${c.isbn || c.ean}</b>${i10 ? html` · eski ISBN: <b>${i10}</b>` : ''}
+      <button class="btn small ghost" data-act="fixcode" style="min-height:28px;padding:2px 8px">Yanlış mı? Düzelt</button></p>`;
+  },
+
   renderExists(copies) {
     const b = copies[0];
     const l = M.locate(b, app.index, app.config);
     $('#result', this.el).innerHTML = String(html`<div class="card found">
+      ${this.codeLine()}
       <div class="notice ok"><b>✓ Bu kitap evde VAR${copies.length > 1 ? ` (${copies.length} kopya)` : ''}!</b></div>
       <div class="head">${cover(b)}<div class="grow"><b>${b.title || b.isbn}</b><br><small>${authorsText(b)}</small></div></div>
       ${b.lentTo ? html`<p class="notice warn" style="margin-top:10px">Şu an ödünçte: <b>${b.lentTo}</b></p>` : ''}
@@ -380,10 +461,12 @@ export default {
           Kitabın adını yazıp <b>“İnternette ara”</b> ile doldurabilirsin.</small>`,
         error: html`<br><small>Kitap bilgi servisine şu an ulaşılamadı (Google Books günlük kotası dolmuş olabilir).
           Şimdi kaydedersen bilgileri <b>sonra otomatik tamamlanır</b>.</small>`,
+        cover: html`<br><small>Kapaktan tanındı. İnternetteki kayıt farklı bir baskıya ait olabilir; gerekirse “Bilgileri düzenle”.</small>`,
         nonisbn: html`<br><small>Okunan barkod (${info.barcode}) bir ISBN değil: bazı yayınevleri ISBN yerine mağaza barkodu basar.
           ISBN genelde arka kapakta “ISBN 978-…” diye ya da iç kapaktaki künyede yazar.</small>`,
       }[status] || '';
       res.innerHTML = String(html`<div class="card">
+        ${status === 'manual' || status === 'cover' ? '' : this.codeLine()}
         <div class="notice ${status === 'error' || status === 'nonisbn' ? 'warn' : ''}"><b>Bu kitap evde YOK.</b>${why}</div>
         ${status === 'nonisbn' ? html`<form class="row" data-isbnform style="margin-bottom:10px" autocomplete="off">
           <input name="isbn" inputmode="numeric" placeholder="Kitaptaki ISBN'i yaz" aria-label="ISBN"><button class="btn primary">Bul</button></form>` : ''}
@@ -461,6 +544,45 @@ export default {
         this.recent.at = Date.now(); // elden çekilene kadar aynı barkodu tekrar açma
         this.paintSession();
         return this.resumeScan();
+      case 'fixcode': {
+        const c = this.lastCode;
+        const v = await sheet(String(html`<form data-f><h2>Kitaptaki numarayı yaz</h2>
+          <p class="muted" style="font-size:.9rem">Arka kapakta barkodun üstünde/altında ya da iç kapaktaki künyede “ISBN …” diye yazar. 10 veya 13 haneli olabilir.</p>
+          <label class="field"><span>ISBN</span><input name="v" inputmode="numeric" value="${c ? c.isbn || c.ean : ''}"></label>
+          <div class="sheet-actions"><button type="button" class="btn" data-close>Vazgeç</button><button class="btn primary">Bul</button></div></form>`),
+        (el2, close) => {
+          const f = el2.querySelector('[data-f]');
+          setTimeout(() => { f.v.focus(); f.v.select(); }, 50);
+          f.onsubmit = (e) => { e.preventDefault(); close(f.v.value); };
+        });
+        if (v == null) return;
+        const code = parseManualCode(v);
+        if (!code) { toast('Geçerli bir ISBN değil'); return; }
+        this.recent = { isbn: codeKey(code), at: Date.now() };
+        return this.mode === 'fill' ? this.handleFill(code) : this.handleCheck(code);
+      }
+      case 'cover-search': {
+        const inp = this.el.querySelector('[data-coverq]');
+        if (inp && inp.value.trim()) this.renderCover(inp.value.trim());
+        return;
+      }
+      case 'cover-pick': {
+        const cand = this.coverCands && this.coverCands[Number(t.dataset.i)];
+        if (!cand) return;
+        const isbn = cand.isbn && /^97[89]\d{10}$/.test(cand.isbn) ? cand.isbn : '';
+        const info = { ...cand, isbn, lookupStatus: 'found', lookupVersion: LOOKUP_VERSION };
+        delete info.source;
+        const copies = isbn ? app.index.byIsbn.get(isbn) || [] : [];
+        if (copies.length) { this.lastCode = { isbn }; this.renderExists(copies); return; }
+        if (this.mode === 'fill' && loadTarget()) {
+          const book = await addBook(info, { ...loadTarget(), after: 'end' });
+          session.push({ id: book.id, kind: 'new' });
+          toast('Eklendi: ' + info.title);
+          return this.afterFill();
+        }
+        this.seq++;
+        return this.renderNew(info, 'cover');
+      }
       case 'fill-move': return p && p.move && p.move();
       case 'fill-copy': return p && p.copy && p.copy();
       case 'addcopy': {

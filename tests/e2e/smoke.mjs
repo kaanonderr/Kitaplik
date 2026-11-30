@@ -56,6 +56,10 @@ try {
     const isbn = (q.match(/isbn:(\d+)/) || [])[1];
     const v = BOOKS[isbn];
     if (q.includes('9789758457007') || q.includes('9758457004')) { route.fulfill({ status: 429, json: { error: { code: 429 } } }); return; } // kota dolu taklidi
+    if (/madonna/i.test(q) && !q.startsWith('isbn:')) { // kapaktan tanıma araması
+      route.fulfill({ json: { totalItems: 1, items: [{ volumeInfo: { ...BOOKS['9789750718533'], industryIdentifiers: [{ type: 'ISBN_13', identifier: '9789750718533' }] } }] } });
+      return;
+    }
     route.fulfill({ json: v ? { totalItems: 1, items: [{ volumeInfo: { ...v, industryIdentifiers: [{ type: 'ISBN_13', identifier: isbn }] } }] } : { totalItems: 0 } });
   });
   await ctx.route('https://openlibrary.org/**', (route) => route.fulfill({ json: {} }));
@@ -138,6 +142,34 @@ try {
   await page.waitForSelector('text=Baba ve Piç', { timeout: 15000 });
   await page.click('[data-act="saveunplaced"]');
   await page.waitForSelector('#toast.show >> text=yerleştirilmemiş');
+
+  // 5b) Kapaktan tanıma (telefonda OCR): kapak yazıları → evde olabilir + internetten aday
+  const coverPage = await browser.newPage();
+  await coverPage.setViewportSize({ width: 600, height: 860 });
+  await coverPage.setContent(`<body style="margin:0;background:#f3e9d2;font-family:Georgia,serif;text-align:center">
+    <div style="padding:70px 30px"><div style="font-size:30px;color:#333">SABAHATTİN ALİ</div>
+    <div style="font-size:66px;font-weight:bold;color:#7a1f1f;margin-top:60px;line-height:1.1">KÜRK MANTOLU<br>MADONNA</div>
+    <div style="font-size:20px;color:#555;margin-top:200px">YAPI KREDİ YAYINLARI</div></div></body>`);
+  const coverPng = await coverPage.screenshot();
+  await coverPage.close();
+  await page.setInputFiles('#photo', { name: 'kapak.png', mimeType: 'image/png', buffer: coverPng });
+  await page.waitForSelector('text=Evde olabilir', { timeout: 90000 });
+  await page.waitForSelector('[data-act="cover-pick"]', { timeout: 20000 });
+  await shot('kapaktan-tani');
+  await page.click('[data-act="cover-pick"]');
+  await page.waitForSelector('text=Bu kitap evde VAR');
+  await page.click('[data-act="next"]');
+
+  // 5c) Künye/arka kapak fotoğrafındaki yazılı ISBN
+  const isbnPage = await browser.newPage();
+  await isbnPage.setViewportSize({ width: 700, height: 300 });
+  await isbnPage.setContent(`<body style="margin:0;background:#fff;font:28px Arial;padding:40px">Doğan Kitap 2024<br>ISBN 978-605-09-5930-7<br>Sertifika No: 12345</body>`);
+  const isbnPng = await isbnPage.screenshot();
+  await isbnPage.close();
+  await page.setInputFiles('#photo', { name: 'kunye.png', mimeType: 'image/png', buffer: isbnPng });
+  await page.waitForSelector('text=Bu kitap evde VAR', { timeout: 60000 });
+  assert.match(await page.textContent('.result'), /Gökyüzünde Nehirler Var/);
+  await page.click('[data-act="next"]');
 
   // 6) Arama (Türkçe karaktersiz) ve detay
   await page.goto(BASE + '#/');

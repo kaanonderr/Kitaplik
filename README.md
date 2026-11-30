@@ -47,6 +47,7 @@ Ayarlardan her bölme için ayrı sıra sayısı (2 veya 3 gibi), tema (*Roman*,
 |---|---|
 | Kitapçıda "bu evde var mı?" | **Okut → Var mı? / Ekle**, barkodu okut. *VAR* (yeriyle) veya *YOK* der. Benzer isimli farklı baskı varsa uyarır. |
 | Yeni aldığın kitabı yerleştirmek | Okut → önerilen yeri gösterir (rafta nereye gireceğini kesik çizgili sırtla çizer) → **Buraya koydum, kaydet**. İstersen **Başka yer seç**. |
+| Barkod okunmuyor | **Fotoğrafla tanı**: kapağın, arka kapağın ya da iç sayfadaki künyenin fotoğrafını çek. Uygulama sırayla barkodu, yazılı ISBN'i, o da yoksa kitap adı ve yazarı okur (metin okuma telefonda yapılır, fotoğraf hiçbir yere gönderilmez); evde olabilecek kitapları ve internetteki adayları gösterir. |
 | Kitap aramak | **Ara** — ad, yazar, yayınevi veya ISBN. Türkçe karaktersiz de yazabilirsin (`safak` → *Şafak*). |
 | Kitabın yerini değiştirmek | Kitap detayı → **Taşı**. Bölme sayfasında ▲▼ ile sıra içinde kaydır. |
 | Ödünç vermek | Kitap detayı → **Ödünç ver**. Yeri saklanır; geri gelince nereye koyacağını söyler. |

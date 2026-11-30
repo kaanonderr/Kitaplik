@@ -43,7 +43,7 @@ export function cameraSupported() {
 }
 
 /**
- * Canlı tarayıcı. onCode(raw) aynı barkod art arda 2 karede görülünce çağrılır (yanlış okumaya karşı).
+ * Canlı tarayıcı. onCode(raw) aynı barkod art arda 3 karede görülünce çağrılır (yanlış okumaya karşı).
  * accept(raw) false dönerse (ör. kitap barkodu değilse) değer yok sayılır.
  */
 export function createScanner(video, { onCode, accept = () => true, onError = () => {} }) {
@@ -93,7 +93,7 @@ export function createScanner(video, { onCode, accept = () => true, onError = ()
           if (hit === last.value && now - last.at < 1500) last.count++;
           else last = { value: hit, count: 1, at: now };
           last.at = now;
-          if (last.count >= 2 && !paused) {
+          if (last.count >= 3 && !paused) { // 3 karede aynı sonuç: yanlış okumaya karşı
             last = { value: '', count: 0, at: 0 };
             paused = true;
             onCode(hit);
