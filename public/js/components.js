@@ -50,7 +50,7 @@ export function bookItem(book) {
   return html`<a class="bookitem" href="#/kitap/${book.id}">
     ${cover(book)}
     <span class="meta">
-      <span class="t">${book.title || html`<i class="muted">Bilgisi eksik — ISBN ${prettyIsbn(book.isbn)}</i>`}</span>
+      <span class="t">${book.title || html`<i class="muted">Bilgisi eksik — ${book.isbn ? 'ISBN ' + prettyIsbn(book.isbn) : 'barkod ' + (book.barcode || '?')}</i>`}</span>
       <span class="a">${authorsText(book)}</span>
       <span class="loc">${locChip(book)}</span>
     </span>
@@ -109,6 +109,8 @@ export function depthDiagram(l, bookId) {
 // ---------------------------------------------------------------- raf sırası (kitap sırtları)
 
 const MM = 1.05; // px / mm
+/** Adı olmayan kitaplarda "?" yerine kodunun son haneleri */
+export const spineLabel = (b) => b.title || (b.isbn ? '? …' + b.isbn.slice(-5) : b.barcode ? '? …' + b.barcode.slice(-5) : '?');
 export function shelfRow(list, info, { meId = null, ghostAfter = undefined, ghostTitle = '' } = {}) {
   const spines = [];
   const ghost = html`<span class="spine ghost" style="width:${22 * MM}px">${ghostTitle || 'BURAYA'}</span>`;
@@ -117,7 +119,7 @@ export function shelfRow(list, info, { meId = null, ghostAfter = undefined, ghos
     const w = Math.max(12, M.thicknessMm(b) * MM);
     const col = spineColor(b);
     spines.push(html`<a class="spine ${b.id === meId ? 'me' : ''}" href="#/kitap/${b.id}" title="${b.title}"
-      style="width:${w}px;background:${col};color:#f6efe7;text-decoration:none">${b.title || '?'}</a>`);
+      style="width:${w}px;background:${col};color:#f6efe7;text-decoration:none">${spineLabel(b)}</a>`);
     if (ghostAfter === b.id) spines.push(ghost);
   }
   if (ghostAfter === 'end' || (ghostAfter && ghostAfter !== 'start' && !list.some((b) => b.id === ghostAfter))) spines.push(ghost);

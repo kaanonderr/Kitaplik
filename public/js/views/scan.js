@@ -6,23 +6,34 @@
 import { html, $, on, toast } from '../ui.js';
 import { app, addBook, placeBook, updateBook, removeBook, setLoc } from '../state.js';
 import * as M from '../model.js';
-import { normalizeIsbn, isbnFromBarcode, prettyIsbn } from '../isbn.js';
-import { lookupIsbn } from '../lookup.js';
+import { parseBarcode, parseManualCode, prettyIsbn, isbn13to10 } from '../isbn.js';
+import { lookupIsbnDetailed, LOOKUP_VERSION } from '../lookup.js';
 import { createScanner, cameraSupported, decodeImageFile, beep } from '../scanner.js';
 import { cover, authorsText, shelfRow, pickLocation, editBook } from '../components.js';
 
 const TARGET_KEY = 'kitaplik.fillTarget';
-const session = []; // rafa diz oturumu: { id, isbn, kind: 'new' | 'moved', prevLoc }
-const lookups = new Map(); // isbn → Promise (aynı ISBN için tekrar sorgu yapma)
+const session = []; // rafa diz oturumu: { id, kind: 'new' | 'moved', prevLoc }
+const lookups = new Map(); // isbn → Promise<{status, info}> (aynı ISBN için tekrar sorgu yapma)
 
 function cachedLookup(isbn) {
   if (!lookups.has(isbn)) {
-    const p = lookupIsbn(isbn).catch(() => null);
+    const p = lookupIsbnDetailed(isbn).catch(() => ({ status: 'error', info: null }));
     lookups.set(isbn, p);
-    p.then((r) => { if (!r) lookups.delete(isbn); });
+    p.then((r) => { if (r.status === 'error') lookups.delete(isbn); }); // hatayı önbellekte tutma
   }
   return lookups.get(isbn);
 }
+
+/** Arama sonucunu kitaba yazılacak alanlara çevir */
+function lookupFields(r) {
+  if (r.status === 'found') return { ...r.info, lookupStatus: 'found', lookupVersion: LOOKUP_VERSION };
+  if (r.status === 'notfound') return { lookupStatus: 'notfound', lookupVersion: LOOKUP_VERSION };
+  return {}; // hata: otomatik tamamlayıcı sonra tekrar dener
+}
+
+const codeKey = (c) => (c ? c.isbn || c.ean : '');
+const copiesOf = (c) => (c.isbn ? app.index.byIsbn.get(c.isbn) : app.index.byBarcode.get(c.ean)) || [];
+const codeText = (c) => (c.isbn ? prettyIsbn(c.isbn) : 'barkod ' + c.ean);
 
 function loadTarget() {
   try {
@@ -79,8 +90,8 @@ export default {
 
     const video = $('video', el);
     this.scanner = createScanner(video, {
-      accept: (raw) => !!isbnFromBarcode(raw),
-      onCode: (raw) => this.handle(isbnFromBarcode(raw), 'camera'),
+      accept: (raw) => !!parseBarcode(raw),
+      onCode: (raw) => this.handle(parseBarcode(raw), 'camera'),
       onError: (e) => this.showCamMessage(cameraError(e), true),
     });
 
@@ -88,11 +99,10 @@ export default {
     on(el, 'click', '[data-act]', (e, t) => this.act(t.dataset.act, t));
     $('#manual', el).onsubmit = (e) => {
       e.preventDefault();
-      const v = e.target.isbn.value;
-      const isbn = normalizeIsbn(v);
-      if (!isbn) { toast('Geçerli bir ISBN değil'); return; }
+      const code = parseManualCode(e.target.isbn.value);
+      if (!code) { toast('Geçerli bir ISBN değil: 10 veya 13 haneli olmalı (son hane X olabilir)', 3500); return; }
       e.target.isbn.value = '';
-      this.handle(isbn, 'manual');
+      this.handle(code, 'manual');
     };
     $('#photo', el).onchange = async (e) => {
       const f = e.target.files[0];
@@ -101,9 +111,10 @@ export default {
       toast('Fotoğraf okunuyor…');
       try {
         const codes = await decodeImageFile(f);
-        const isbn = codes.map(isbnFromBarcode).find(Boolean);
-        if (isbn) this.handle(isbn, 'photo');
-        else toast('Fotoğrafta kitap barkodu bulunamadı');
+        const parsed = codes.map(parseBarcode).filter(Boolean);
+        const code = parsed.find((c) => c.isbn) || parsed[0];
+        if (code) this.handle(code, 'photo');
+        else toast('Fotoğrafta barkod bulunamadı — barkodu yakın ve net çek');
       } catch {
         toast('Fotoğraf okunamadı');
       }
@@ -215,34 +226,37 @@ export default {
       ${items.length ? html`<div class="card" style="margin-top:10px"><h3>Bu oturumda okutulanlar</h3><ul class="list session">
         ${items.map((s) => {
           const b = app.index.byId.get(s.id);
-          return html`<li><span class="grow">${b.title || html`<span class="muted">${prettyIsbn(b.isbn)} — bilgi aranıyor…</span>`}</span>
+          const pending = b.isbn && !b.lookupStatus;
+          return html`<li><span class="grow">${b.title || html`<span class="muted">${b.isbn ? prettyIsbn(b.isbn) : 'barkod ' + b.barcode} — ${
+            pending ? 'bilgi aranıyor…' : b.lookupStatus === 'notfound' ? 'bilgi bulunamadı' : 'bilgisi eksik'}</span>`}</span>
             <span class="chip ${s.kind === 'moved' ? 'warn' : ''}">${s.kind === 'moved' ? 'taşındı' : M.shortLocation(b, app.index, app.config)}</span>
             <button class="btn small" data-act="undo" data-id="${s.id}">Geri al</button></li>`;
         })}</ul></div>` : ''}`);
   },
 
   // ------------------------------------------------------------ okuma
-  async handle(isbn, source) {
-    if (!isbn) return;
+  async handle(code, source) {
+    if (!code) return;
+    const key = codeKey(code);
     const nowT = Date.now();
-    if (source === 'camera' && this.recent.isbn === isbn && nowT - this.recent.at < 4000) {
+    if (source === 'camera' && this.recent.isbn === key && nowT - this.recent.at < 4000) {
       setTimeout(() => this.scanner.paused && !this.panel && this.resumeScan(), 300);
       return;
     }
-    this.recent = { isbn, at: nowT };
+    this.recent = { isbn: key, at: nowT };
     beep(true);
-    if (this.mode === 'fill') return this.handleFill(isbn);
-    return this.handleCheck(isbn);
+    if (this.mode === 'fill') return this.handleFill(code);
+    return this.handleCheck(code);
   },
 
-  async handleFill(isbn) {
+  async handleFill(code) {
     const t = loadTarget();
     if (!t) { this.pauseScan('Önce hedef seç'); await this.chooseTarget(); this.resumeScan(); return; }
-    const copies = app.index.byIsbn.get(isbn) || [];
+    const copies = copiesOf(code);
     const here = copies.find((b) => b.loc && b.loc.caseId === t.caseId && b.loc.cell === t.cell && b.loc.row === t.row);
     if (here) {
       const l = M.locate(here, app.index, app.config);
-      toast(`Zaten bu sırada (${l.fromLeft}.): ${here.title || isbn}`);
+      toast(`Zaten bu sırada (${l.fromLeft}.): ${here.title || codeText(code)}`);
       setTimeout(() => this.resumeScan(), 600);
       return;
     }
@@ -253,7 +267,7 @@ export default {
       const res = $('#result', this.el);
       res.innerHTML = String(html`<div class="card"><div class="notice warn"><b>Bu kitap zaten kayıtlı:</b>
         ${M.shortLocation(b, app.index, app.config, { withCase: app.config.cases.length > 1 })}</div>
-        <div class="head">${cover(b)}<div><b>${b.title || isbn}</b><br><small>${authorsText(b)}</small></div></div>
+        <div class="head">${cover(b)}<div><b>${b.title || codeText(code)}</b><br><small>${authorsText(b)}</small></div></div>
         <div class="btns" style="margin-top:10px">
           <button class="btn primary" data-act="fill-move">Buraya taşı</button>
           <button class="btn" data-act="fill-copy">Yeni kopya olarak ekle</button>
@@ -263,26 +277,33 @@ export default {
           if (my !== this.seq) return;
           const prevLoc = b.loc ? { ...b.loc } : null;
           await placeBook(b.id, { ...t, after: 'end' });
-          session.push({ id: b.id, isbn, kind: 'moved', prevLoc });
+          session.push({ id: b.id, kind: 'moved', prevLoc });
           this.afterFill();
         },
-        copy: async () => { if (my === this.seq) { await this.addToTarget(isbn, t); this.afterFill(); } },
+        copy: async () => { if (my === this.seq) { await this.addToTarget(code, t); this.afterFill(); } },
       };
       return;
     }
-    await this.addToTarget(isbn, t);
+    await this.addToTarget(code, t);
     setTimeout(() => this.resumeScan(), 500);
   },
-  async addToTarget(isbn, t) {
-    const book = await addBook({ isbn }, { ...t, after: 'end' });
-    session.push({ id: book.id, isbn, kind: 'new' });
+  async addToTarget(code, t) {
+    const fields = code.isbn ? { isbn: code.isbn } : { barcode: code.ean, lookupStatus: 'nonisbn' };
+    const book = await addBook(fields, { ...t, after: 'end' });
+    session.push({ id: book.id, kind: 'new' });
     const l = M.locate(app.index.byId.get(book.id), app.index, app.config);
-    toast(`Eklendi → ${t.cell}${l && l.depth > 1 ? ` · ${t.row}. sıra` : ''} · ${l ? l.fromLeft : '?'}. kitap`);
+    toast(`Eklendi → ${t.cell}${l && l.depth > 1 ? ` · ${t.row}. sıra` : ''} · ${l ? l.fromLeft : '?'}. kitap`
+      + (code.ean ? ' (ISBN olmayan barkod: adını sonra gir)' : ''), code.ean ? 3500 : 2400);
     this.paintTarget();
     this.paintSession();
-    cachedLookup(isbn).then((info) => {
-      if (info) updateBook(book.id, info);
-      else if (app.index.byId.has(book.id)) toast(`${prettyIsbn(isbn)} için bilgi bulunamadı — sonra düzenleyebilirsin`);
+    if (!code.isbn) return;
+    cachedLookup(code.isbn).then((r) => {
+      if (!app.index.byId.has(book.id)) return;
+      const f = lookupFields(r);
+      if (Object.keys(f).length) updateBook(book.id, f);
+      if (r.status === 'notfound') toast(`${prettyIsbn(code.isbn)} için internette bilgi yok — adını sonra girebilirsin`, 3500);
+      if (r.status === 'error') toast('Kitap bilgi servisine ulaşılamadı; bilgiler sonra otomatik tamamlanacak', 3500);
+      this.paintSession();
     });
   },
   afterFill() {
@@ -294,20 +315,24 @@ export default {
     this.resumeScan();
   },
 
-  async handleCheck(isbn) {
-    this.pauseScan('Okundu: ' + prettyIsbn(isbn));
+  async handleCheck(code, extra = {}) {
+    this.pauseScan('Okundu: ' + codeText(code));
     const my = ++this.seq;
     const res = $('#result', this.el);
-    const copies = app.index.byIsbn.get(isbn) || [];
+    const copies = copiesOf(code);
     if (copies.length) {
       this.renderExists(copies);
       return;
     }
+    if (!code.isbn) {
+      this.renderNew({ barcode: code.ean, ...extra }, 'nonisbn');
+      return;
+    }
     res.innerHTML = String(html`<div class="card"><div class="notice"><b>Bu kitap evde YOK.</b></div>
-      <p class="muted">${prettyIsbn(isbn)} — bilgileri getiriliyor…</p></div>`);
-    const info = await cachedLookup(isbn);
+      <p class="muted">${prettyIsbn(code.isbn)} — bilgileri getiriliyor…</p></div>`);
+    const r = await cachedLookup(code.isbn);
     if (my !== this.seq) return;
-    this.renderNew({ isbn, ...(info || {}) }, !!info);
+    this.renderNew({ ...extra, isbn: code.isbn, ...lookupFields(r) }, r.status);
   },
 
   renderExists(copies) {
@@ -321,13 +346,13 @@ export default {
         <small>${l.cellDesc}${l.depth > 1 ? ' · ' + l.depthHint : ''}</small></div>` : html`<p class="muted">Rafta yeri kayıtlı değil.</p>`}
       <div class="btns">
         <a class="btn primary" href="#/kitap/${b.id}">📍 Tam konumu göster</a>
-        <button class="btn" data-act="addcopy" data-isbn="${b.isbn}">+ Bir kopya daha ekle</button>
+        <button class="btn" data-act="addcopy">+ Bir kopya daha ekle</button>
         <button class="btn ghost" data-act="next">Sıradaki ▸</button>
       </div></div>`);
     this.panel = { book: b };
   },
 
-  renderNew(info, foundOnline) {
+  renderNew(info, status = 'found') {
     const res = $('#result', this.el);
     const pseudo = { id: '__new', authors: [], categories: [], ...info };
     const sugg = M.suggestPlacements(pseudo, app.index, app.config);
@@ -349,27 +374,50 @@ export default {
           <div style="margin-top:8px">${shelfRow(M.rowBooks(app.index, p.target.caseId, p.target.cell, p.target.row), info2, { ghostAfter: p.target.after, ghostTitle: info.title || 'YENİ' })}</div>
         </div>`;
       }
+      const isbn10 = info.isbn ? isbn13to10(info.isbn) : null;
+      const why = {
+        notfound: html`<br><small>Google Books ve Open Library'de bu ISBN'in kaydı yok (ISBN ${prettyIsbn(info.isbn)}${isbn10 ? ` / ${isbn10}` : ''}).
+          Kitabın adını yazıp <b>“İnternette ara”</b> ile doldurabilirsin.</small>`,
+        error: html`<br><small>Kitap bilgi servisine şu an ulaşılamadı (Google Books günlük kotası dolmuş olabilir).
+          Şimdi kaydedersen bilgileri <b>sonra otomatik tamamlanır</b>.</small>`,
+        nonisbn: html`<br><small>Okunan barkod (${info.barcode}) bir ISBN değil: bazı yayınevleri ISBN yerine mağaza barkodu basar.
+          ISBN genelde arka kapakta “ISBN 978-…” diye ya da iç kapaktaki künyede yazar.</small>`,
+      }[status] || '';
       res.innerHTML = String(html`<div class="card">
-        <div class="notice"><b>Bu kitap evde YOK.</b>${foundOnline ? '' : html`<br><small>İnternette bilgisi bulunamadı (ISBN ${prettyIsbn(info.isbn)}).</small>`}</div>
+        <div class="notice ${status === 'error' || status === 'nonisbn' ? 'warn' : ''}"><b>Bu kitap evde YOK.</b>${why}</div>
+        ${status === 'nonisbn' ? html`<form class="row" data-isbnform style="margin-bottom:10px" autocomplete="off">
+          <input name="isbn" inputmode="numeric" placeholder="Kitaptaki ISBN'i yaz" aria-label="ISBN"><button class="btn primary">Bul</button></form>` : ''}
         ${similar.length ? html`<div class="notice warn">⚠️ Ama benzer isimli bir kitap var (farklı baskı olabilir):
           ${similar.slice(0, 3).map((s) => html`<br><a href="#/kitap/${s.id}"><b>${s.title}</b></a> — ${M.shortLocation(s, app.index, app.config)}`)}</div>` : ''}
         ${info.title ? html`<div class="head">${cover(pseudo)}<div class="grow"><b>${info.title}</b>${info.subtitle ? html`<br><small>${info.subtitle}</small>` : ''}
           <br>${authorsText(info)}<br><small class="muted">${[info.publisher, info.year, info.pages ? info.pages + ' s.' : ''].filter(Boolean).join(' · ')}</small></div></div>`
-          : html`<p>Bilgileri girersen ekleyebilirsin.</p>`}
-        ${info.title ? suggestHtml : ''}
+          : ''}
+        ${suggestHtml}
         <div class="btns" style="margin-top:6px">
           ${info.title
             ? html`${p.target ? html`<button class="btn ok big block" data-act="save">✓ Buraya koydum, kaydet</button>` : ''}
               <button class="btn" data-act="other">Başka yer seç</button>
               <button class="btn" data-act="editinfo">Bilgileri düzenle</button>
               <button class="btn" data-act="saveunplaced">Konumsuz kaydet</button>`
-            : html`<button class="btn primary" data-act="editinfo">Bilgileri gir ve ekle</button>`}
+            : html`<button class="btn primary block" data-act="editinfo">Adını gir ve ekle</button>
+              ${p.target ? html`<button class="btn" data-act="save">${status === 'error' ? 'Buraya koydum, bilgisi sonra dolsun' : 'Buraya koydum, sadece kodla kaydet'}</button>` : ''}
+              <button class="btn" data-act="other">Başka yer seç</button>`}
           <button class="btn ghost" data-act="next">Vazgeç / Sıradaki ▸</button>
         </div></div>`);
     };
     this.panel.paint = paint;
     this.panel.refresh = paint;
+    this.panel.status = status;
     paint();
+    const f = res.querySelector('[data-isbnform]');
+    if (f) {
+      f.onsubmit = (e) => {
+        e.preventDefault();
+        const c = parseManualCode(f.isbn.value);
+        if (!c || !c.isbn) { toast('Geçerli bir ISBN değil'); return; }
+        this.handleCheck(c, { barcode: info.barcode });
+      };
+    }
   },
 
   async act(a, t) {
@@ -416,10 +464,10 @@ export default {
       case 'fill-move': return p && p.move && p.move();
       case 'fill-copy': return p && p.copy && p.copy();
       case 'addcopy': {
-        const isbn = t.dataset.isbn;
         const src = p && p.book;
-        const info = src ? { title: src.title, subtitle: src.subtitle, authors: src.authors, publisher: src.publisher, year: src.year, pages: src.pages, cover: src.cover, categories: src.categories } : {};
-        return this.renderNew({ isbn, ...info }, true);
+        if (!src) return;
+        const info = { isbn: src.isbn, barcode: src.barcode, title: src.title, subtitle: src.subtitle, authors: src.authors, publisher: src.publisher, year: src.year, pages: src.pages, cover: src.cover, categories: src.categories, lookupStatus: src.lookupStatus, lookupVersion: src.lookupVersion };
+        return this.renderNew(info, 'found');
       }
       case 'save': {
         if (!p || !p.target) return;
@@ -442,7 +490,7 @@ export default {
       case 'editinfo': {
         if (!p) return;
         const f = await editBook(p.info, { title: p.info.title ? 'Bilgileri düzenle' : 'Kitap bilgilerini gir' });
-        if (f) this.renderNew({ ...p.info, ...f, isbn: f.isbn || p.info.isbn }, true);
+        if (f) this.renderNew({ ...p.info, ...f, isbn: f.isbn || p.info.isbn || '' }, 'manual');
         return;
       }
       case 'nobarcode': {
@@ -452,11 +500,11 @@ export default {
         if (this.mode === 'fill' && loadTarget()) {
           const tg = loadTarget();
           const book = await addBook(f, { ...tg, after: 'end' });
-          session.push({ id: book.id, isbn: f.isbn, kind: 'new' });
+          session.push({ id: book.id, kind: 'new' });
           this.afterFill();
         } else {
           this.seq++;
-          this.renderNew(f, true);
+          this.renderNew(f, 'manual');
         }
         return;
       }

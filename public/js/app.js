@@ -3,7 +3,8 @@
 import userConfig from '../config.js';
 import { app, setBooks, setConfig, subscribe } from './state.js';
 import { createLocalStore } from './store/local.js';
-import { setGoogleBooksKey } from './lookup.js';
+import { setGoogleBooksKeys } from './lookup.js';
+import { runRepair } from './repair.js';
 import { html, $, toast, closeAllSheets } from './ui.js';
 import * as M from './model.js';
 import search from './views/search.js';
@@ -53,9 +54,19 @@ document.addEventListener('click', (e) => {
   if (history.length > 1) history.back();
   else location.hash = '#/';
 });
+let projectKey = '';
+function applyBookKeys() {
+  // Sırayla: config.js'teki anahtar, Ayarlar'dan girilen anahtar, Firebase proje anahtarı, en son anahtarsız
+  setGoogleBooksKeys([userConfig.googleBooksApiKey, app.config.googleBooksApiKey, projectKey]);
+}
+let lastKeySig = '';
 subscribe(() => {
+  const sig = app.config.googleBooksApiKey || '';
+  if (sig !== lastKeySig) { lastKeySig = sig; applyBookKeys(); }
   if (app.ready && current && current.update) current.update();
 });
+// Bilgisi eksik kitapları arka planda tamamla (açılışta ve internet geri gelince)
+window.addEventListener('online', () => { if (app.ready) runRepair(); });
 
 // ------------------------------------------------------------------ bağlantı göstergesi
 let syncState = { pending: false, fromCache: false };
@@ -91,6 +102,7 @@ function startData() {
     $('#tabbar').hidden = false;
     paintSync();
     route();
+    setTimeout(() => runRepair(), 2500);
   };
   app.store.start({
     onBooks: (b) => { setBooks(b); gotBooks = true; ready(); },
@@ -210,7 +222,6 @@ function showDenied() {
 
 // ------------------------------------------------------------------ açılış
 async function boot() {
-  setGoogleBooksKey(userConfig.googleBooksApiKey);
   const params = new URLSearchParams(location.search);
   let fbConfig = userConfig.firebase || {};
   let emulator = false;
@@ -222,6 +233,8 @@ async function boot() {
     fbConfig = { apiKey: 'demo-key', authDomain: 'localhost', projectId: params.get('emulator') || 'demo-kitaplik', appId: 'demo' };
     emulator = true;
   }
+  if (!emulator) projectKey = fbConfig.apiKey || '';
+  applyBookKeys();
   if (fbConfig.apiKey && fbConfig.projectId) {
     try {
       const { createFirebaseStore } = await import('./store/firebase.js');

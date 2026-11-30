@@ -55,6 +55,7 @@ try {
     const q = u.searchParams.get('q') || '';
     const isbn = (q.match(/isbn:(\d+)/) || [])[1];
     const v = BOOKS[isbn];
+    if (q.includes('9789758457007') || q.includes('9758457004')) { route.fulfill({ status: 429, json: { error: { code: 429 } } }); return; } // kota dolu taklidi
     route.fulfill({ json: v ? { totalItems: 1, items: [{ volumeInfo: { ...v, industryIdentifiers: [{ type: 'ISBN_13', identifier: isbn }] } }] } : { totalItems: 0 } });
   });
   await ctx.route('https://openlibrary.org/**', (route) => route.fulfill({ json: {} }));
@@ -114,6 +115,20 @@ try {
   await page.click('[data-act="save"]');
   await page.waitForSelector('#toast.show >> text=Kaydedildi');
 
+  // 4b) ISBN olmayan mağaza barkodu (869…) → açıklama + ISBN girme kutusu
+  await typeIsbn('8690637000010');
+  await page.waitForSelector('text=bir ISBN değil');
+  await page.waitForSelector('[data-isbnform]');
+  await shot('isbn-degil');
+  await page.click('[data-act="next"]');
+
+  // 4c) Kota dolu → "bulunamadı" demez; ISBN-10 elle girilir, kaydedilir, bilgisi sonra tamamlanacak
+  await typeIsbn('975-8457-00-4');
+  await page.waitForSelector('text=Kitap bilgi servisine şu an ulaşılamadı');
+  await shot('kota');
+  await page.click('[data-act="save"]');
+  await page.waitForSelector('#toast.show >> text=Kaydedildi');
+
   // 5) Fotoğraftan barkod okuma (ZXing WASM)
   const tmp = await browser.newPage();
   await tmp.setContent(`<body style="margin:0">${ean13Svg('9789750502231')}</body>`);
@@ -164,7 +179,10 @@ try {
   await page.reload();
   await page.goto(BASE + '#/');
   await page.waitForSelector('.stat b');
-  assert.equal((await page.textContent('.stat b')).trim(), '5');
+  assert.equal((await page.textContent('.stat b')).trim(), '6');
+  await page.click('[data-f="missing"]');
+  await page.waitForSelector('#repair >> text=kitabın bilgisi eksik');
+  await page.waitForSelector('.bookitem >> text=ISBN 978-9758457007');
 
   assert.deepEqual(errors, []);
   console.log('E2E: tüm adımlar başarılı ✓');

@@ -3,7 +3,8 @@
 import { html, $, on, sheet, toast, confirmSheet } from '../ui.js';
 import { app, placeBook, updateBook, removeBook, setLoc } from '../state.js';
 import * as M from '../model.js';
-import { prettyIsbn } from '../isbn.js';
+import { prettyIsbn, isbn13to10 } from '../isbn.js';
+import { lookupIsbnDetailed, LOOKUP_VERSION } from '../lookup.js';
 import { cover, authorsText, caseGrid, depthDiagram, shelfRow, pickLocation, editBook, bookItem } from '../components.js';
 
 function locationCard(book) {
@@ -76,11 +77,17 @@ export default {
           ${book.subtitle ? html`<p class="muted" style="margin-top:-4px">${book.subtitle}</p>` : ''}
           <p><b>${authorsText(book)}</b></p>
           <p class="muted" style="font-size:.9rem">${[book.publisher, book.year, book.pages ? book.pages + ' sayfa' : ''].filter(Boolean).join(' · ')}</p>
-          ${book.isbn ? html`<p class="muted" style="font-size:.85rem">ISBN ${prettyIsbn(book.isbn)}</p>` : ''}
+          ${book.isbn ? html`<p class="muted" style="font-size:.85rem">ISBN ${prettyIsbn(book.isbn)}${isbn13to10(book.isbn) ? ' · ' + isbn13to10(book.isbn) : ''}</p>` : ''}
+          ${book.barcode ? html`<p class="muted" style="font-size:.85rem">Barkod ${book.barcode}</p>` : ''}
           ${(book.categories || []).length ? html`<div class="chips">${book.categories.map((c) => html`<span class="chip gray">${c}</span>`)}</div>` : ''}
         </div>
       </div>
       ${book.note ? html`<p style="margin-top:10px">📝 ${book.note}</p>` : ''}
+      ${!book.title ? html`<div class="notice warn" style="margin:10px 0 0">Bu kitabın bilgisi eksik${
+        book.lookupStatus === 'notfound' ? ' — Google Books ve Open Library\'de kaydı yok' : ''}.
+        <div class="btns" style="margin-top:8px">
+          <button class="btn small primary" data-act="edit">Adını gir</button>
+          ${book.isbn ? html`<button class="btn small" data-act="relookup">İnternette tekrar ara</button>` : ''}</div></div>` : ''}
       </div>
       ${locationCard(book)}
       <div class="btns" style="margin-bottom:14px">
@@ -103,6 +110,12 @@ export default {
         await placeBook(book.id, t);
         toast('Konum güncellendi: ' + M.shortLocation(app.index.byId.get(book.id), app.index, app.config));
       }
+    } else if (a === 'relookup') {
+      toast('Aranıyor…');
+      const r = await lookupIsbnDetailed(book.isbn);
+      if (r.status === 'found') { await updateBook(book.id, { ...r.info, lookupStatus: 'found', lookupVersion: LOOKUP_VERSION }); toast('Bilgiler bulundu ✓'); }
+      else if (r.status === 'notfound') { await updateBook(book.id, { lookupStatus: 'notfound', lookupVersion: LOOKUP_VERSION }); toast('İnternette kaydı yok — adını elle gir', 3500); }
+      else toast('Kitap bilgi servisine ulaşılamadı (kota). Biraz sonra tekrar dene.', 3500);
     } else if (a === 'edit') {
       const f = await editBook(book);
       if (f) { await updateBook(book.id, f); toast('Kaydedildi'); }

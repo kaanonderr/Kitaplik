@@ -4,6 +4,7 @@ import { html, $, on } from '../ui.js';
 import { app } from '../state.js';
 import * as M from '../model.js';
 import { bookItem } from '../components.js';
+import { repairState, subscribeRepair, runRepair, missingInfoBooks } from '../repair.js';
 
 const FILTERS = {
   all: { name: 'Tümü', fn: () => true },
@@ -22,6 +23,7 @@ export default {
         <input type="search" id="q" placeholder="Kitap, yazar, yayınevi veya ISBN ara…" value="${lastQuery}"
           autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Ara">
       </div>
+      <div id="repair"></div>
       <div id="top"></div>
       <div class="chips" style="margin-bottom:10px" id="filters">
         ${Object.entries(FILTERS).map(([k, f]) => html`<button class="chip" data-f="${k}" aria-pressed="${k === filter}">${f.name}</button>`)}
@@ -85,12 +87,36 @@ export default {
     });
     on(el, 'click', '[data-f]', (e, t) => {
       current = t.dataset.f;
-      el.querySelectorAll('[data-f]').forEach((b) => b.setAttribute('aria-pressed', String(b === t)));
+      el.querySelectorAll('#filters [data-f]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.f === current)));
       paint();
+      paintRepair();
     });
+    const paintRepair = () => {
+      const box = $('#repair', el);
+      if (!box) return;
+      const missing = missingInfoBooks();
+      const r = repairState;
+      if (r.running) {
+        box.innerHTML = String(html`<div class="notice">Eksik kitap bilgileri internetten tamamlanıyor… <b>${r.done}/${r.total}</b>
+          ${r.fixed ? html` · <b>${r.fixed}</b> tamamlandı` : ''}</div>`);
+      } else if (missing.length && (current === 'missing' || r.total)) {
+        const noIsbn = missing.filter((b) => !b.isbn).length;
+        box.innerHTML = String(html`<div class="notice ${r.stoppedForQuota ? 'warn' : ''}">
+          ${r.total ? html`Son deneme: <b>${r.fixed}</b> kitap tamamlandı${r.notFound ? html`, <b>${r.notFound}</b> kitap internette yok` : ''}.<br>` : ''}
+          ${r.stoppedForQuota ? html`Kitap bilgi servisi şu an cevap vermiyor (kota). Uygulama sonra kendiliğinden tekrar dener.<br>` : ''}
+          <b>${missing.length}</b> kitabın bilgisi eksik${noIsbn ? html` (${noIsbn} tanesi ISBN'siz)` : ''}. İnternette olmayanların adını kitaba dokunup <b>Düzenle</b>'den girebilirsin.
+          <div class="btns" style="margin-top:8px"><button class="btn small" data-act="repair">İnternette tekrar ara</button>
+          ${current !== 'missing' ? html`<button class="btn small" data-f="missing">Listeyi göster</button>` : ''}</div></div>`);
+      } else box.innerHTML = '';
+    };
+    this.unRepair = subscribeRepair(paintRepair);
+    on(el, 'click', '[data-act="repair"]', () => runRepair({ force: true }));
     paint();
+    paintRepair();
+    this.paintRepair = paintRepair;
     this.paint = paint;
     if (matchMedia('(pointer: fine)').matches) input.focus();
   },
-  update() { this.paint && this.paint(); },
+  update() { this.paint && this.paint(); this.paintRepair && this.paintRepair(); },
+  unmount() { this.unRepair && this.unRepair(); },
 };

@@ -91,6 +91,7 @@ export const rowKey = (caseId, cell, row) => `${caseId}|${cell}|${row}`;
 export function buildIndex(books) {
   const rows = new Map();
   const byIsbn = new Map();
+  const byBarcode = new Map();
   const byId = new Map();
   const unplaced = [];
   for (const b of books) {
@@ -98,6 +99,10 @@ export function buildIndex(books) {
     if (b.isbn) {
       if (!byIsbn.has(b.isbn)) byIsbn.set(b.isbn, []);
       byIsbn.get(b.isbn).push(b);
+    }
+    if (b.barcode) {
+      if (!byBarcode.has(b.barcode)) byBarcode.set(b.barcode, []);
+      byBarcode.get(b.barcode).push(b);
     }
     if (b.loc && b.loc.cell) {
       const k = rowKey(b.loc.caseId, b.loc.cell, b.loc.row);
@@ -108,7 +113,7 @@ export function buildIndex(books) {
   for (const list of rows.values()) {
     list.sort((a, b) => (a.loc.pos ?? 0) - (b.loc.pos ?? 0) || (a.addedAt || 0) - (b.addedAt || 0));
   }
-  return { rows, byIsbn, byId, unplaced, books };
+  return { rows, byIsbn, byBarcode, byId, unplaced, books };
 }
 
 export const rowBooks = (index, caseId, cell, row) => index.rows.get(rowKey(caseId, cell, row)) || [];
@@ -355,7 +360,7 @@ export function searchBooks(books, query) {
   const isbnQ13 = isbnQ ? normalizeIsbn(isbnQ) : null;
   for (const b of books) {
     let score = 0;
-    if (isbnQ && b.isbn && (b.isbn.includes(isbnQ) || b.isbn === isbnQ13)) score = 1000;
+    if (isbnQ && ((b.isbn && (b.isbn.includes(isbnQ) || b.isbn === isbnQ13)) || (b.barcode && b.barcode.includes(isbnQ)))) score = 1000;
     else {
       const f = searchFields(b);
       let ok = true;

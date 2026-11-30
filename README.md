@@ -58,6 +58,14 @@ Barkod okutma Android'de tarayıcının kendi okuyucusunu, iPhone'da uygulamayla
 
 ---
 
+## Sorun giderme
+
+- **"Bilgi bulunamadı / servise ulaşılamadı":** Kitap bilgileri Google Books ve Open Library'den gelir. Google Books anahtarsız kullanılınca herkesin paylaştığı günlük kota sık sık dolar. Kalıcı çözüm: Firebase projesinde **Books API**'yi aç
+  (<https://console.cloud.google.com/apis/library/books.googleapis.com?project=kitaplik-8aa59> → *Etkinleştir*) ve
+  <https://console.cloud.google.com/apis/credentials?project=kitaplik-8aa59> → *Browser key (auto created by Firebase)* → *API kısıtlamaları* listesine **Books API**'yi ekle → *Kaydet*. Uygulama bu anahtarı kendiliğinden kullanır. *Ayarlar → Kitap bilgi kaynakları → Kaynakları test et* ile kontrol edebilirsin.
+- **Bilgisi eksik ("?") kitaplar:** Uygulama her açılışta bunları internette tekrar arar. *Ara → Bilgisi eksik* listesinden ilerlemeyi görebilir, **İnternette tekrar ara** diyebilirsin. İnternette hiç kaydı olmayan (özellikle eski veya küçük yayınevi) kitapların adını kitaba dokunup **Düzenle**'den gir.
+- **Barkod okunmuyor:** Bazı yayınevleri ISBN yerine 869… ile başlayan mağaza barkodu basar; uygulama bunu da okur ve kaydeder, ama bilgi için kitaptaki ISBN'i (arka kapak veya künye) yazman gerekir. Eski kitaplardaki 10 haneli ISBN'i (ör. 975-…) olduğu gibi yazabilirsin; 978 ile başlayan 13 haneli karşılığına otomatik çevrilir ve iki biçimle de aranır.
+
 ## Kurulum: internete açmak (ücretsiz, telefondan yapılabilir)
 
 Site **GitHub Pages**'te yayınlanır (`https://kaanonderr.github.io/Kitaplik/`), kitap verileri Google'ın **Firebase** veritabanında durur (ücretsiz "Spark" planı; kredi kartı gerekmez). Firebase ayarlanmadan açılırsa uygulama **yerel modda** çalışır: veriler sadece o tarayıcıda kalır.

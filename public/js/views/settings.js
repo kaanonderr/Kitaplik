@@ -4,6 +4,8 @@ import { html, $, on, sheet, toast, confirmSheet, download } from '../ui.js';
 import { app, saveConfig, importAll } from '../state.js';
 import * as M from '../model.js';
 import { caseGrid } from '../components.js';
+import { diagnoseSources } from '../lookup.js';
+import { runRepair, missingInfoBooks, repairState } from '../repair.js';
 
 const VERSION = '1.0.0';
 
@@ -24,6 +26,13 @@ export default {
     on(el, 'click', '[data-cell]', (e, t) => this.editCell(t.closest('[data-case-id]').dataset.caseId, t.dataset.cell));
     on(el, 'submit', 'form[data-case-form]', (e, f) => { e.preventDefault(); this.saveCase(f); });
     on(el, 'submit', 'form[data-member-form]', (e, f) => { e.preventDefault(); this.addMember(f); });
+    on(el, 'submit', 'form[data-key-form]', async (e, f) => {
+      e.preventDefault();
+      const cfg = structuredClone(app.config);
+      cfg.googleBooksApiKey = f.key.value.trim();
+      await saveConfig(cfg);
+      toast('Kaydedildi');
+    });
     this.members = null;
     this.owner = null;
     if (app.store.mode === 'cloud') {
@@ -65,6 +74,25 @@ export default {
 
       ${app.config.cases.map((k) => this.caseCard(k))}
       <div class="btns" style="margin-bottom:12px"><button class="btn" data-act="addcase">+ Başka bir kitaplık ekle</button></div>
+
+      <div class="card">
+        <h2>Kitap bilgi kaynakları</h2>
+        <p class="muted" style="font-size:.9rem">Barkoddan kitap bilgisi Google Books ve Open Library'den gelir.
+          <b>${missingInfoBooks().length}</b> kitabın bilgisi eksik.</p>
+        <div data-diag></div>
+        <div class="btns">
+          <button class="btn" data-act="diag">Kaynakları test et</button>
+          <button class="btn" data-act="repairnow" ${repairState.running ? 'disabled' : ''}>Eksik bilgileri şimdi ara</button>
+        </div>
+        <details style="margin-top:10px"><summary class="muted">Google Books API anahtarı (isteğe bağlı)</summary>
+          <form data-key-form class="row" style="margin-top:8px" autocomplete="off">
+            <input name="key" placeholder="AIza…" value="${app.config.googleBooksApiKey || ''}" aria-label="Google Books API anahtarı">
+            <button class="btn">Kaydet</button>
+          </form>
+          <p class="muted" style="font-size:.82rem">Varsayılan olarak Firebase projesinin anahtarı kullanılır; bunun için Google Cloud'da
+            Books API'nin açık olması gerekir. Ayrı bir anahtar oluşturduysan buraya yaz (tüm üyelerin cihazlarında kullanılır).</p>
+        </details>
+      </div>
 
       <div class="card">
         <h2>Etiketler</h2>
@@ -195,6 +223,22 @@ export default {
   },
 
   async act(a, t) {
+    if (a === 'diag') {
+      const box = $('[data-diag]', this.el);
+      box.innerHTML = '<p class="muted">Test ediliyor…</p>';
+      const res = await diagnoseSources();
+      box.innerHTML = String(html`<ul class="list session">${res.map((r) => html`<li><span class="grow">${r.label}</span>
+        <span class="chip ${r.ok ? 'ok' : 'warn'}">${r.ok ? '✓ ' : '✗ '}${r.note}</span></li>`)}</ul>`);
+      return;
+    }
+    if (a === 'repairnow') {
+      t.disabled = true;
+      toast('Eksik bilgiler aranıyor… (Ara ekranında ilerleme görünür)');
+      const r = await runRepair({ force: true });
+      toast(`${r.fixed} kitap tamamlandı${r.notFound ? `, ${r.notFound} kitap internette yok` : ''}${r.stoppedForQuota ? ' — servis kotası dolu, sonra tekrar denenecek' : ''}`, 4500);
+      this.paint();
+      return;
+    }
     if (a === 'rmmember') {
       const email = t.dataset.email;
       if (!(await confirmSheet(`${email} üyelikten çıkarılsın mı? Artık kitaplığı göremez.`, { ok: 'Çıkar', danger: true }))) return;
