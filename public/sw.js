@@ -1,6 +1,6 @@
 // Servis çalışanı: uygulama dosyalarını önbelleğe alır, internet yokken de açılmasını sağlar.
 // Strateji: önce ağ (güncel sürüm), ağ yoksa önbellek.
-const CACHE = 'kitaplik-v1';
+const CACHE = 'kitaplik-v2';
 const SHELL = [
   './', 'index.html', 'config.js', 'css/app.css', 'manifest.webmanifest', 'icons/icon.svg',
   'js/app.js', 'js/state.js', 'js/model.js', 'js/isbn.js', 'js/text.js', 'js/ui.js', 'js/components.js',

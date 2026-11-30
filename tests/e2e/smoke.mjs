@@ -10,7 +10,7 @@ import path from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..');
 const PORT = 8123;
-const BASE = `http://localhost:${PORT}/`;
+const BASE = `http://localhost:${PORT}/?local`;
 const SHOTS = process.env.SHOTS || '';
 
 const BOOKS = {

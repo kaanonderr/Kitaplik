@@ -200,7 +200,7 @@ function showDenied() {
       } catch (e) {
         cl.disabled = false;
         toast(e && e.code === 'permission-denied'
-          ? 'Bu kitaplığın zaten bir sahibi var. Seni Ayarlar → Üyeler\'den eklemesini iste.'
+          ? 'Sahiplenilemedi: kitaplığın zaten bir sahibi var (seni Ayarlar → Üyeler\'den eklemeli) ya da Firestore kuralları henüz yayınlanmamış.'
           : 'Olmadı: ' + ((e && (e.code || e.message)) || e), 5000);
       }
     };
@@ -214,8 +214,11 @@ async function boot() {
   const params = new URLSearchParams(location.search);
   let fbConfig = userConfig.firebase || {};
   let emulator = false;
+  const isLocalhost = ['localhost', '127.0.0.1'].includes(location.hostname);
+  // Geliştirme: http://localhost:8000/?local → yerel mod (Firebase'e bağlanma)
+  if (isLocalhost && params.has('local')) fbConfig = {};
   // Geliştirme: http://localhost:8000/?emulator → yerel Firebase emülatörüne bağlan
-  if (['localhost', '127.0.0.1'].includes(location.hostname) && params.has('emulator')) {
+  if (isLocalhost && params.has('emulator')) {
     fbConfig = { apiKey: 'demo-key', authDomain: 'localhost', projectId: params.get('emulator') || 'demo-kitaplik', appId: 'demo' };
     emulator = true;
   }
