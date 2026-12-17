@@ -222,6 +222,61 @@ h1 {
   font-size: 15px;
 }
 
+/* Markalar */
+.title-sub {
+  margin-top: 48px;
+}
+.brand-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+}
+.brand-grid li {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 92px;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+}
+.brand-grid img {
+  max-height: 34px;
+  max-width: 100%;
+  width: auto;
+  height: auto;
+}
+.brand-grid img.tall {
+  max-height: 42px;
+}
+.brand-word {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: #2b2825;
+  text-align: center;
+  line-height: 1.15;
+}
+.brand-grid .brand-lg {
+  flex-direction: column;
+  gap: 6px;
+  background: var(--soft);
+  border-style: dashed;
+}
+.brand-lg img {
+  max-height: 24px;
+}
+.brand-lg span {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  text-align: center;
+}
+
 /* Ürün sorma bandı */
 .ask {
   display: flex;
@@ -333,6 +388,14 @@ h1 {
   .products {
     grid-template-columns: 1fr 1fr;
   }
+  .brand-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .brand-grid .brand-lg {
+    grid-column: span 3;
+    flex-direction: row;
+    height: 64px;
+  }
   .visit {
     grid-template-columns: 1fr;
   }
@@ -375,6 +438,22 @@ h1 {
   }
   .services .wrap {
     gap: 16px;
+  }
+  .brand-grid {
+    gap: 8px;
+  }
+  .brand-grid li {
+    height: 72px;
+    padding: 10px;
+  }
+  .brand-grid img {
+    max-height: 22px;
+  }
+  .brand-grid img.tall {
+    max-height: 28px;
+  }
+  .brand-word {
+    font-size: 15px;
   }
   .product {
     display: grid;

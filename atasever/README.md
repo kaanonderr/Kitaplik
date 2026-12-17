@@ -14,6 +14,7 @@ Sayfada şunlar var:
 - Kısa tanıtım, "Ara" ve "Yol tarifi" düğmeleri, Türkiye saatine göre "Şu an açık / kapalı"
 - Hizmetler: eve teslimat, kurulum ve montaj, taksitli ödeme
 - Ürün grupları: ne satıldığı ve markaları
+- Markalarımız: Vestel, Whirlpool, LG ve Tefal resmi logolarıyla; Altus, Çetintaş Evii, Vino Mobilya, Evvimo ve Salcano yazıyla
 - "Aradığınız ürünü sorun" bandı: stok, model ve fiyat için arama
 - Mağaza: adres, yol tarifi, 360° tur bağlantısı, çalışma saatleri (bugünün satırı vurgulu) ve harita
 - Alt bilgide "Google'da değerlendirin" bağlantısı
@@ -35,3 +36,10 @@ Eski dijital logo (588×330 px'lik taranmış bir JPEG) ölçülüp vektör olar
 | `png/…` | Aynı dosyaların şeffaf PNG'leri (3000 px'e kadar) |
 
 Baskı işleri (tabela, kartvizit) için SVG'leri kullanın. Yeniden çizim betikleri ve orijinal görüntü `logo/kaynak/` içinde.
+
+## Marka logoları (`img/markalar/`)
+
+- **Vestel, LG:** [Simple Icons](https://simpleicons.org) (CC0)
+- **Whirlpool, Tefal:** Wikimedia Commons'taki resmi logo SVG'leri (marka hakları sahiplerine aittir)
+
+Altus, Salcano, Çetintaş Evii, Vino Mobilya ve Evvimo için güvenilir resmi vektör bulunamadı; sitede yazıyla duruyorlar. Logo dosyası gelirse `img/markalar/` klasörüne ekleyip `index.html` içindeki ilgili kutuda `<span class="brand-word">` yerine `<img>` koymak yeterli.
