@@ -6,13 +6,21 @@ Bu klasör depodaki Kitaplık uygulamasından bağımsızdır. Kitaplık'ın Git
 
 ## Site
 
-Yalnızca `index.html` ve `css/site.css`. JavaScript, kütüphane ya da derleme adımı yok.
+Yalnızca `index.html` ve `css/site.css`. Kütüphane ya da derleme adımı yok; sayfanın sonunda açık/kapalı bilgisi için birkaç satırlık bir betik var.
 
-Sayfada şunlar var: logo ve telefon, kısa tanıtım ile "Ara" / "Yol tarifi" düğmeleri, markalarıyla ürün grupları, adres, telefon, çalışma saatleri ve harita.
+Sayfada şunlar var:
+
+- Kaydırınca üstte kalan başlık: logo ve telefon (mobilde "Ara" düğmesi)
+- Kısa tanıtım, "Ara" ve "Yol tarifi" düğmeleri, Türkiye saatine göre "Şu an açık / kapalı"
+- Hizmetler: eve teslimat, kurulum ve montaj, taksitli ödeme
+- Ürün grupları: ne satıldığı ve markaları
+- "Aradığınız ürünü sorun" bandı: stok, model ve fiyat için arama
+- Mağaza: adres, yol tarifi, 360° tur bağlantısı, çalışma saatleri (bugünün satırı vurgulu) ve harita
+- Alt bilgide "Google'da değerlendirin" bağlantısı
 
 - **Bilgisayarda açmak için:** klasörde `python3 -m http.server` çalıştırıp `http://localhost:8000` adresini açın.
 - **Yayınlamak için:** klasörü olduğu gibi herhangi bir statik barındırmaya yükleyin (GitHub Pages, Netlify, alan adının hosting'i). Alan adı belli olunca `og:image` adresini tam adresle (`https://alanadi.com/img/og-image.jpg`) değiştirin; WhatsApp önizlemesi bunu ister.
-- **Bilgi değiştirmek için:** telefon, adres ve saatler doğrudan `index.html` içinde yazılı.
+- **Bilgi değiştirmek için:** telefon, adres ve saatler doğrudan `index.html` içinde yazılı. Saatler değişirse sayfa sonundaki betikteki 540 (09:00) ve 1140 (19:00) dakika değerlerini de güncelleyin.
 
 ## Logo paketi (`logo/`)
 

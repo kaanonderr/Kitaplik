@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Atasever Ticaret · Beyaz Eşya, Elektronik, Mobilya · Burdur</title>
-  <meta name="description" content="Burdur Çelik Sokak'ta beyaz eşya, ankastre, televizyon, küçük ev aletleri, mobilya ve bisiklet. Tel: 0248 233 25 72">
+  <meta name="description" content="Burdur Çelik Sokak'ta beyaz eşya, ankastre, televizyon, küçük ev aletleri, mobilya ve bisiklet. Eve teslimat, kurulum ve taksitli ödeme. Tel: 0248 233 25 72">
   <meta name="theme-color" content="#d42a2f">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="icon" href="img/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
   <link rel="stylesheet" href="css/site.css">
   <meta property="og:title" content="Atasever Ticaret · Burdur">
-  <meta property="og:description" content="Beyaz eşya, elektronik, mobilya. Özgür Mah. Çelik Sk. No:7, Burdur · 0248 233 25 72">
+  <meta property="og:description" content="Beyaz eşya, elektronik, mobilya. Eve teslimat, kurulum, taksit. Çelik Sk. No:7, Burdur · 0248 233 25 72">
   <meta property="og:image" content="img/og-image.jpg">
   <script type="application/ld+json">
   {
@@ -33,53 +33,168 @@
   </script>
 </head>
 <body>
+  <!-- Simgeler -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-truck" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M2.5 6.5h11v10h-11zM13.5 10h4l3 3.2v3.3h-7z"/><circle cx="6.5" cy="17.5" r="1.8" fill="#fff"/><circle cx="17" cy="17.5" r="1.8" fill="#fff"/></g></symbol>
+      <symbol id="i-tools" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M14.6 5.2a4.2 4.2 0 0 0-5.3 5.3l-5.6 5.6a1.5 1.5 0 0 0 2.1 2.1l5.6-5.6a4.2 4.2 0 0 0 5.3-5.3l-2.6 2.6-2.1-.5-.5-2.1z"/></symbol>
+      <symbol id="i-card" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5.5" width="19" height="13" rx="2"/><path d="M2.5 10h19M6 14.5h4"/></g></symbol>
+      <symbol id="i-fridge" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2"/><path d="M6 9.5h12M9 5v2.5M9 12v3.5"/></g></symbol>
+      <symbol id="i-oven" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="18" height="17" rx="2"/><path d="M3 8h18"/><rect x="6.5" y="11" width="11" height="6.5" rx="1"/></g></symbol>
+      <symbol id="i-tv" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="12.5" rx="1.5"/><path d="M8 20.5h8M12 17v3.5"/></g></symbol>
+      <symbol id="i-pot" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10h15v5a4.5 4.5 0 0 1-4.5 4.5H9A4.5 4.5 0 0 1 4.5 15z"/><path d="M2 10h2.5M19.5 10H22M9 3.5c0 1.5 1.5 1.5 1.5 3M13.5 3.5c0 1.5 1.5 1.5 1.5 3"/></g></symbol>
+      <symbol id="i-sofa" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3"/><path d="M3 13a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v5H3zM5 18v2M19 18v2"/></g></symbol>
+      <symbol id="i-bike" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="16" r="3.5"/><circle cx="18.5" cy="16" r="3.5"/><path d="M5.5 16 9 9h7l2.5 7M9 9l3 7H5.5M16 9l-1.2-3H12.5M12 16l4-7M8 6.5h3"/></g></symbol>
+    </defs>
+  </svg>
+
   <header class="header">
     <div class="wrap">
       <img class="logo" src="logo/svg/atasever-logo-yatay-beyaz.svg" alt="Atasever" width="226" height="30">
-      <a class="header-phone" href="tel:+902482332572">0248 233 25 72</a>
+      <a class="header-call" href="tel:+902482332572">
+        <span class="header-call-label">Ara</span>
+        <span class="header-call-number">0248 233 25 72</span>
+      </a>
     </div>
   </header>
 
   <main>
-    <section class="intro wrap">
-      <h1>Beyaz eşya, elektronik ve mobilya</h1>
-      <p>Burdur'da, Çelik Sokak'taki mağazamızda bekliyoruz.</p>
-      <div class="actions">
-        <a class="btn" href="tel:+902482332572">Ara: 0248 233 25 72</a>
-        <a class="btn btn-line" href="https://www.google.com/maps/dir/?api=1&amp;destination=Atasever+Ticaret%2C+%C3%87elik+Sk.+No%3A7%2C+15200+Burdur" target="_blank" rel="noopener">Yol tarifi</a>
+    <section class="intro">
+      <div class="wrap">
+        <h1>Beyaz eşya, elektronik ve mobilya</h1>
+        <p class="lead">Burdur Çelik Sokak'taki mağazamızda; eve teslimat, kurulum ve taksit imkânıyla.</p>
+        <div class="actions">
+          <a class="btn" href="tel:+902482332572">Ara: 0248 233 25 72</a>
+          <a class="btn btn-line" href="https://www.google.com/maps/dir/?api=1&amp;destination=Atasever+Ticaret%2C+%C3%87elik+Sk.+No%3A7%2C+15200+Burdur" target="_blank" rel="noopener">Yol tarifi</a>
+        </div>
+        <p class="status" data-status>Pazartesi – Cumartesi 09:00 – 19:00</p>
       </div>
     </section>
 
-    <section class="wrap" aria-labelledby="urunler">
-      <h2 id="urunler">Ürünlerimiz</h2>
-      <ul class="products">
-        <li><strong>Beyaz eşya</strong><span>Vestel, Whirlpool, LG, Altus</span></li>
-        <li><strong>Ankastre</strong><span>Çetintaş Evii</span></li>
-        <li><strong>Televizyon</strong><span>Vestel, LG</span></li>
-        <li><strong>Küçük ev aletleri</strong><span>Tefal</span></li>
-        <li><strong>Mobilya</strong><span>Vino Mobilya, Evvimo</span></li>
-        <li><strong>Bisiklet</strong><span>Salcano</span></li>
-      </ul>
-      <p class="note">LG Yetkili Satış Noktası</p>
+    <section class="services" aria-label="Hizmetlerimiz">
+      <div class="wrap">
+        <div class="service">
+          <svg class="ico" aria-hidden="true"><use href="#i-truck"/></svg>
+          <div><h2>Eve teslimat</h2><p>Aldığınız ürünü evinize getiriyoruz.</p></div>
+        </div>
+        <div class="service">
+          <svg class="ico" aria-hidden="true"><use href="#i-tools"/></svg>
+          <div><h2>Kurulum ve montaj</h2><p>Beyaz eşya, ankastre ve mobilyayı yerinde kuruyoruz.</p></div>
+        </div>
+        <div class="service">
+          <svg class="ico" aria-hidden="true"><use href="#i-card"/></svg>
+          <div><h2>Taksitli ödeme</h2><p>Kredi kartına taksit imkânı.</p></div>
+        </div>
+      </div>
     </section>
 
-    <section class="wrap" aria-labelledby="iletisim">
-      <h2 id="iletisim">İletişim</h2>
-      <div class="contact">
-        <dl>
-          <dt>Adres</dt>
-          <dd>Özgür Mah. Çelik Sk. No:7<br>15200 Merkez / Burdur</dd>
-          <dt>Telefon</dt>
-          <dd><a href="tel:+902482332572">0248 233 25 72</a></dd>
-          <dt>Çalışma saatleri</dt>
-          <dd>Pazartesi – Cumartesi: 09:00 – 19:00<br>Pazar: Kapalı</dd>
-        </dl>
-        <iframe class="map" title="Atasever Ticaret konumu" src="https://www.google.com/maps?q=Atasever+Ticaret,+%C3%87elik+Sk.+No:7,+15200+Burdur&amp;z=17&amp;hl=tr&amp;output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+    <section class="section" aria-labelledby="urunler">
+      <div class="wrap">
+        <h2 class="title" id="urunler">Ürünlerimiz</h2>
+        <div class="products">
+          <article class="product">
+            <svg class="ico" aria-hidden="true"><use href="#i-fridge"/></svg>
+            <h3>Beyaz eşya</h3>
+            <p>Buzdolabı, çamaşır ve bulaşık makinesi, kurutma makinesi, derin dondurucu</p>
+            <p class="brands">Vestel · Whirlpool · LG · Altus</p>
+          </article>
+          <article class="product">
+            <svg class="ico" aria-hidden="true"><use href="#i-oven"/></svg>
+            <h3>Ankastre</h3>
+            <p>Fırın, ocak ve davlumbaz; tek tek ya da set olarak</p>
+            <p class="brands">Çetintaş Evii</p>
+          </article>
+          <article class="product">
+            <svg class="ico" aria-hidden="true"><use href="#i-tv"/></svg>
+            <h3>Televizyon</h3>
+            <p>Akıllı televizyonlar, farklı ekran boyutlarında</p>
+            <p class="brands">Vestel · LG</p>
+          </article>
+          <article class="product">
+            <svg class="ico" aria-hidden="true"><use href="#i-pot"/></svg>
+            <h3>Küçük ev aletleri</h3>
+            <p>Tava ve tencere, ütü, süpürge, mutfak aletleri</p>
+            <p class="brands">Tefal</p>
+          </article>
+          <article class="product">
+            <svg class="ico" aria-hidden="true"><use href="#i-sofa"/></svg>
+            <h3>Mobilya</h3>
+            <p>Yemek odası, masa-sandalye, koltuk takımları</p>
+            <p class="brands">Vino Mobilya · Evvimo</p>
+          </article>
+          <article class="product">
+            <svg class="ico" aria-hidden="true"><use href="#i-bike"/></svg>
+            <h3>Bisiklet</h3>
+            <p>Çocuk, şehir ve dağ bisikletleri</p>
+            <p class="brands">Salcano</p>
+          </article>
+        </div>
+        <p class="note">LG Yetkili Satış Noktası</p>
+
+        <div class="ask">
+          <div>
+            <h2>Aradığınız ürünü sorun</h2>
+            <p>Vitrinde göremediğiniz model, stok ya da fiyat için arayın; hemen bilgi verelim.</p>
+          </div>
+          <a class="btn btn-white" href="tel:+902482332572">0248 233 25 72</a>
+        </div>
       </div>
-      <p class="note"><a href="https://maps.app.goo.gl/VanCA7rHUQM3xbWF6" target="_blank" rel="noopener">Google Haritalar'da aç ve mağazayı 360° gez</a></p>
+    </section>
+
+    <section class="section section-alt" aria-labelledby="ziyaret">
+      <div class="wrap">
+        <h2 class="title" id="ziyaret">Mağazamız</h2>
+        <div class="visit">
+          <div class="visit-info">
+            <h3>Adres</h3>
+            <p>Özgür Mah. Çelik Sk. No:7<br>15200 Merkez / Burdur</p>
+            <p class="links">
+              <a href="https://www.google.com/maps/dir/?api=1&amp;destination=Atasever+Ticaret%2C+%C3%87elik+Sk.+No%3A7%2C+15200+Burdur" target="_blank" rel="noopener">Yol tarifi al</a>
+              <a href="https://maps.app.goo.gl/VanCA7rHUQM3xbWF6" target="_blank" rel="noopener">Mağazayı 360° gez</a>
+            </p>
+
+            <h3>Çalışma saatleri</h3>
+            <table class="hours">
+              <tr data-day="1"><th>Pazartesi</th><td>09:00 – 19:00</td></tr>
+              <tr data-day="2"><th>Salı</th><td>09:00 – 19:00</td></tr>
+              <tr data-day="3"><th>Çarşamba</th><td>09:00 – 19:00</td></tr>
+              <tr data-day="4"><th>Perşembe</th><td>09:00 – 19:00</td></tr>
+              <tr data-day="5"><th>Cuma</th><td>09:00 – 19:00</td></tr>
+              <tr data-day="6"><th>Cumartesi</th><td>09:00 – 19:00</td></tr>
+              <tr data-day="7"><th>Pazar</th><td>Kapalı</td></tr>
+            </table>
+            <p class="small">Resmî tatil ve bayramlarda saatler değişebilir.</p>
+          </div>
+          <iframe class="map" title="Atasever Ticaret konumu" src="https://www.google.com/maps?q=Atasever+Ticaret,+%C3%87elik+Sk.+No:7,+15200+Burdur&amp;z=17&amp;hl=tr&amp;output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+        </div>
+      </div>
     </section>
   </main>
 
-  <footer class="footer wrap">© Atasever Ticaret · Burdur</footer>
+  <footer class="footer">
+    <div class="wrap">
+      <img class="footer-logo" src="logo/svg/atasever-logo-yatay-beyaz.svg" alt="Atasever" width="181" height="24">
+      <p>Özgür Mah. Çelik Sk. No:7, Burdur · <a href="tel:+902482332572">0248 233 25 72</a></p>
+      <p>Memnun kaldıysanız <a href="https://maps.app.goo.gl/VanCA7rHUQM3xbWF6" target="_blank" rel="noopener">Google'da değerlendirin</a>.</p>
+    </div>
+  </footer>
+
+  <script>
+    // Açık/kapalı bilgisi ve bugünün satırı (Türkiye saati)
+    (function () {
+      var p = {};
+      new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Istanbul", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+        .formatToParts(new Date()).forEach(function (x) { p[x.type] = x.value; });
+      var day = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 }[p.weekday];
+      var min = Number(p.hour) * 60 + Number(p.minute);
+      var open = day <= 6 && min >= 540 && min < 1140;
+      var next = day <= 6 && min < 540 ? "bugün 09:00'da" : day === 6 || day === 7 ? "Pazartesi 09:00'da" : "yarın 09:00'da";
+      var el = document.querySelector("[data-status]");
+      el.textContent = open ? "Şu an açık · 19:00'a kadar" : "Şu an kapalı · " + next + " açılır";
+      el.classList.add(open ? "is-open" : "is-closed");
+      var row = document.querySelector('.hours tr[data-day="' + day + '"]');
+      if (row) row.classList.add("today");
+    })();
+  </script>
 </body>
 </html>
